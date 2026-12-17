@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+dist/
+media/
+logs/
+*.log
+.env
+package-lock.json
+.DS_Store
