@@ -8,34 +8,44 @@ set -e
 cd "$(dirname "$0")"
 mkdir -p logs
 
-MIRROR="https://pypi.tuna.tsinghua.edu.cn/simple"
+MIRRORS=("https://pypi.tuna.tsinghua.edu.cn/simple" "https://mirrors.aliyun.com/pypi/simple/" "")
+HOSTS=("pypi.tuna.tsinghua.edu.cn" "mirrors.aliyun.com" "")
 probe() { "$1" -c "import django, rest_framework, pymysql, selenium" >/dev/null 2>&1; }
 
 echo "=============================================="
 echo "  自动化测试平台 一键部署/启动"
 echo "=============================================="
 
-# ---------- 1) Python 运行环境 ----------
-PY=""
-[ -x .venv/bin/python ] && PY=.venv/bin/python
-if [ -z "$PY" ]; then
+# ---------- 1) Python 运行环境（一律虚拟环境） ----------
+PY=.venv/bin/python
+if [ ! -x "$PY" ]; then
+  BOOT=""
   for c in python3 python; do
-    if command -v $c >/dev/null 2>&1 && probe $c; then PY=$c; break; fi
+    command -v $c >/dev/null 2>&1 && { BOOT=$c; break; }
   done
+  [ -z "$BOOT" ] && { echo "[错误] 未检测到 Python，请先安装 Python 3.11+ 后重试。"; exit 1; }
+  echo "[1/3] 首次运行：创建虚拟环境 .venv ..."
+  "$BOOT" -m venv .venv
 fi
-if [ -z "$PY" ]; then
-  echo "[1/3] 未检测到可用环境，创建虚拟环境 .venv 并安装依赖（清华镜像）..."
-  python3 -m venv .venv 2>/dev/null || python -m venv .venv
-  .venv/bin/python -m pip install --upgrade pip -q -i "$MIRROR"
-  .venv/bin/python -m pip install -r requirements.txt -i "$MIRROR"
-  PY=.venv/bin/python
-fi
+
 if ! probe "$PY"; then
-  echo "[1/3] 依赖不完整，使用清华镜像安装 ..."
-  "$PY" -m pip install --upgrade pip -q -i "$MIRROR"
-  "$PY" -m pip install -r requirements.txt -i "$MIRROR"
+  echo "[1/3] 正在安装依赖（虚拟环境 .venv，镜像自动降级：清华->阿里云->官方）..."
+  ok=1
+  for i in 0 1 2; do
+    M="${MIRRORS[$i]}"; H="${HOSTS[$i]}"
+    if [ -n "$M" ]; then
+      echo "      尝试镜像 $M ..."
+      "$PY" -m pip install --upgrade pip -q -i "$M" --trusted-host "$H" || true
+      "$PY" -m pip install -r requirements.txt -i "$M" --trusted-host "$H" && ok=0 && break
+    else
+      echo "      尝试官方源 ..."
+      "$PY" -m pip install --upgrade pip -q || true
+      "$PY" -m pip install -r requirements.txt && ok=0 && break
+    fi
+  done
+  [ $ok -ne 0 ] && { echo "[错误] 依赖安装失败：请检查本机网络/代理后重新运行。"; exit 1; }
 fi
-echo "[1/3] 运行环境就绪: $PY"
+echo "[1/3] 运行环境就绪（虚拟环境 .venv）: $PY"
 
 # ---------- 2) 数据库：迁移（失败则建库重试） ----------
 cd backend

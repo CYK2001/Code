@@ -6,42 +6,37 @@ if not exist logs mkdir logs
 
 echo ==============================================
 echo   自动化测试平台 一键部署/启动
-echo   首次运行：装依赖 -^> 建库 -^> 迁移 -^> 初始化数据 -^> 启动
-echo   日常运行：自动跳过已完成步骤，直接启动
-echo   依赖安装使用清华 PyPI 镜像
+echo   运行环境统一使用虚拟环境 .venv（不存在则自动创建）
+echo   依赖安装镜像自动切换：清华 -^> 阿里云 -^> 官方
 echo ==============================================
 echo.
 
-rem ================= 1) Python 运行环境 =================
-set "PY="
-if exist ".venv\Scripts\python.exe" set "PY=%CD%\.venv\Scripts\python.exe"
-
-if not defined PY (
+rem ================= 1) Python 运行环境（一律虚拟环境） =================
+set "PY=%CD%\.venv\Scripts\python.exe"
+if not exist "%PY%" (
     where python 2>nul | findstr /i /v "WindowsApps" >nul 2>nul
-    if not errorlevel 1 set "PY=python"
-)
-
-if not defined PY (
-    echo [1/3] 未检测到 Python，正在创建虚拟环境 .venv ...
-    python -m venv .venv 2>nul
     if errorlevel 1 (
-        echo [错误] 创建虚拟环境失败，请先安装 Python 3.11+ 并加入 PATH 后重试。
+        echo [错误] 未检测到 Python，请先安装 Python 3.11+ 并加入 PATH 后重新运行。
         pause & exit /b 1
     )
-    set "PY=%CD%\.venv\Scripts\python.exe"
+    echo [1/3] 首次运行：创建虚拟环境 .venv ...
+    python -m venv .venv
+    if errorlevel 1 (
+        echo [错误] 虚拟环境创建失败，请检查 Python 安装是否完整。
+        pause & exit /b 1
+    )
 )
 
 "%PY%" -c "import django, rest_framework, pymysql, selenium" >nul 2>nul
 if errorlevel 1 (
-    echo [1/3] 正在安装依赖（清华镜像，首次约需几分钟）...
-    "%PY%" -m pip install --upgrade pip -q -i https://pypi.tuna.tsinghua.edu.cn/simple
-    "%PY%" -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+    echo [1/3] 正在安装依赖（虚拟环境 .venv，镜像自动降级）...
+    call :install_deps
     if errorlevel 1 (
-        echo [错误] 依赖安装失败，请检查网络后重新运行本脚本。
+        echo [错误] 依赖安装失败：请检查本机网络/代理后重新运行本脚本。
         pause & exit /b 1
     )
 )
-echo [1/3] 运行环境就绪: %PY%
+echo [1/3] 运行环境就绪（虚拟环境 .venv）: %PY%
 echo.
 
 rem ================= 2) 数据库：迁移（失败则建库重试） =================
@@ -113,3 +108,25 @@ taskkill /F /IM msedgedriver.exe >nul 2>&1
 taskkill /F /IM chromedriver.exe >nul 2>&1
 echo 已停止。
 timeout /t 2 /nobreak >nul
+exit /b 0
+
+rem ================= 子过程：依赖安装（镜像降级链） =================
+:install_deps
+call :try_pip "https://pypi.tuna.tsinghua.edu.cn/simple" "pypi.tuna.tsinghua.edu.cn" "清华镜像"
+if not errorlevel 1 exit /b 0
+echo       清华镜像失败，切换阿里云镜像 ...
+call :try_pip "https://mirrors.aliyun.com/pypi/simple/" "mirrors.aliyun.com" "阿里云镜像"
+if not errorlevel 1 exit /b 0
+echo       阿里云镜像失败，切换官方源 ...
+call :try_pip "" "" "官方源"
+exit /b %ERRORLEVEL%
+
+:try_pip
+rem %1=索引地址(空=官方) %2=可信主机 %3=名称
+if not "%~3"=="" echo       尝试 %~3 ...
+if "%~1"=="" (
+    "%PY%" -m pip install -r requirements.txt
+) else (
+    "%PY%" -m pip install -r requirements.txt -i "%~1" --trusted-host "%~2"
+)
+exit /b %ERRORLEVEL%
