@@ -7,7 +7,6 @@ dist/
 media/
 logs/
 *.log
-.env
 package-lock.json
 .DS_Store
 .venv_old/
