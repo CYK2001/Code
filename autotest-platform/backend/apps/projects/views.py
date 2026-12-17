@@ -12,7 +12,7 @@ from apps.accounts.models import User
 from apps.common.exceptions import BusinessError
 from apps.common.utils import (BaseModelViewSetMixin, build_download_response, encrypt_text,
                                log_operation)
-from apps.projects.access import ensure_project_access, scope_queryset
+from apps.projects.access import ensure_project_access, get_manager, require_project_role, scope_queryset
 from apps.projects.models import (Environment, PomAction, PomActionStep, PomElement, PomPage,
                                   Project, ProjectMember, SuiteCase, TestCase,
                                   TestPlan, TestStep, TestSuite)
@@ -41,18 +41,63 @@ def _get_project(project_id):
     return project
 
 
+class ProjectRoleGuardMixin:
+    """项目角色第二层校验（在全局权限点校验之后执行）。
+    - role_required：显式声明 action → 最低项目角色（manager/tester/guest）
+    - 未显式声明的写请求（非 GET 且属于增删改或自定义写 action）默认需要 tester 及以上
+    - GET 请求一律放行（guest 只读可见）
+    - 系统角色（超管 / ALL 数据范围）不参与项目角色判断：项目内操作一律看成员表的项目角色，
+      非项目成员即使系统管理员也不能写（可按数据范围只读查看）。
+    项目内操作权限以项目角色为权威；全局权限点只控制菜单、数据范围与平台级操作。"""
+    role_required = {}
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        self._guard_project_role()
+
+    def _guard_project_role(self):
+        if self.request.method == 'GET':
+            return
+        action = getattr(self, 'action', None)
+        need = self.role_required.get(action, 'tester')
+        user = self.request.user
+        pid = self._guard_project_id()
+        if not pid:
+            return
+        project = Project.objects.filter(id=pid).first()
+        if project:
+            require_project_role(user, project, need)
+
+    def _guard_project_id(self):
+        data = getattr(self.request, 'data', None)
+        if isinstance(data, dict):
+            pid = data.get('project') or data.get('project_id')
+            if pid:
+                return pid
+        if self.kwargs.get('pk'):
+            obj = self.get_object()
+            return getattr(obj, 'project_id', None) or obj.id
+        return None
+
+
 # ==========================================================================
 # 项目 / 成员 / 环境
 # ==========================================================================
-class ProjectViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
+class ProjectViewSet(ProjectRoleGuardMixin, BaseModelViewSetMixin, viewsets.ModelViewSet):
     serializer_class = ProjectSerializer
     audit_module = '项目管理'
+    # 项目设置与成员维护需要项目管理员角色；环境维护 tester 即可
+    role_required = {
+        'update': 'manager', 'partial_update': 'manager', 'archive': 'manager',
+        'destroy': 'manager', 'members': 'manager', 'member_detail': 'manager',
+        'environment_detail': 'tester',
+    }
     perm_map = {
         'list': 'project:view', 'retrieve': 'project:view', 'create': 'project:create',
-        'update': 'project:edit', 'partial_update': 'project:edit', 'destroy': 'project:delete',
-        'archive': 'project:edit', 'members': 'project:view', 'member_detail': 'project:member',
-        'member_suggest': 'project:member',
-        'environments': 'project:view', 'environment_detail': 'project:env', 'stats': 'project:view',
+        'update': 'project:view', 'partial_update': 'project:view', 'destroy': 'project:delete',
+        'archive': 'project:view', 'members': 'project:view', 'member_detail': 'project:view',
+        'member_suggest': 'project:view',
+        'environments': 'project:view', 'environment_detail': 'project:view', 'stats': 'project:view',
         'export_bundle': 'report:export',
     }
 
@@ -145,8 +190,7 @@ class ProjectViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
         if request.method == 'GET':
             qs = project.members.select_related('user').order_by('id')
             return Response(ProjectMemberSerializer(qs, many=True).data)
-        if not request.user.has_perm_code('project:member'):
-            raise BusinessError('无权限维护项目成员', status_code=403)
+        require_project_role(request.user, project, 'manager')
         ensure_writable(project)
         username = str(request.data.get('username', '')).strip()
         role = str(request.data.get('project_role', 'tester'))
@@ -157,9 +201,20 @@ class ProjectViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
             raise BusinessError('用户不存在')
         if user.status != User.STATUS_ACTIVE:
             raise BusinessError('该用户已被禁用，无法加入项目')
+        transferred = None
+        if role == 'manager':
+            # 项目管理员唯一：设置为 manager 即转交，原管理员降为只读访客
+            current = get_manager(project)
+            if current and current.user_id != user.id:
+                current.project_role = 'guest'
+                current.save(update_fields=['project_role'])
+                transferred = current.user.username
         member, created = ProjectMember.objects.update_or_create(
             project=project, user=user, defaults={'project_role': role})
-        log_operation(request, self.audit_module, '添加项目成员', f'{project.code}:{username}({role})')
+        desc = f'{project.code}:{username}({role})'
+        if transferred:
+            desc += f' [管理员由 {transferred} 转交，原管理员降为只读]'
+        log_operation(request, self.audit_module, '添加项目成员', desc)
         return Response(ProjectMemberSerializer(member).data,
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
@@ -168,8 +223,7 @@ class ProjectViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
         """添加成员时的用户联想：按用户名/姓名模糊搜索；已加入成员带 joined 标记（前端置灰不可选）。
         注意：搜索参数用 q 而非 keyword，避免与 get_queryset 的项目 keyword 过滤冲突。"""
         project = self.get_object()
-        if not request.user.has_perm_code('project:member'):
-            raise BusinessError('无权限维护项目成员', status_code=403)
+        require_project_role(request.user, project, 'manager')
         keyword = str(request.query_params.get('q', '')).strip()
         if not keyword:
             return Response([])
@@ -183,8 +237,7 @@ class ProjectViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['put', 'delete'], url_path=r'members/(?P<member_id>[^/.]+)')
     def member_detail(self, request, pk=None, member_id=None):
         project = self.get_object()
-        if not request.user.has_perm_code('project:member'):
-            raise BusinessError('无权限维护项目成员', status_code=403)
+        require_project_role(request.user, project, 'manager')
         ensure_writable(project)
         member = ProjectMember.objects.filter(id=member_id, project=project).select_related('user').first()
         if not member:
@@ -193,12 +246,25 @@ class ProjectViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
             role = str(request.data.get('project_role', ''))
             if role not in ('manager', 'tester', 'guest'):
                 raise BusinessError('项目角色不合法')
+            transferred = None
+            if role == 'manager':
+                # 转交：项目只保留一名管理员，原管理员降为只读访客
+                current = get_manager(project)
+                if current and current.id != member.id:
+                    current.project_role = 'guest'
+                    current.save(update_fields=['project_role'])
+                    transferred = current.user.username
+            elif member.project_role == 'manager':
+                raise BusinessError('项目管理员不能直接降级，只能转交给其他成员')
             member.project_role = role
             member.save(update_fields=['project_role'])
-            log_operation(request, self.audit_module, '调整成员角色', f'{project.code}:{member.user.username}({role})')
+            desc = f'{project.code}:{member.user.username}({role})'
+            if transferred:
+                desc += f' [管理员由 {transferred} 转交，原管理员降为只读]'
+            log_operation(request, self.audit_module, '调整成员角色', desc)
             return Response(ProjectMemberSerializer(member).data)
-        if member.user_id == project.owner_id:
-            raise BusinessError('不能移除项目负责人')
+        if member.project_role == 'manager':
+            raise BusinessError('项目管理员不能移除，请先转交给其他成员')
         username = member.user.username
         member.delete()
         log_operation(request, self.audit_module, '移除项目成员', f'{project.code}:{username}')
@@ -235,8 +301,7 @@ class ProjectViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
         if request.method == 'GET':
             qs = project.environments.all()
             return Response(EnvironmentSerializer(qs, many=True).data)
-        if not request.user.has_perm_code('project:env'):
-            raise BusinessError('无权限维护测试环境', status_code=403)
+        require_project_role(request.user, project, 'tester')
         ensure_writable(project)
         name = str(request.data.get('name', '')).strip()
         base_url = str(request.data.get('base_url', '')).strip().rstrip('/')
@@ -331,17 +396,17 @@ class ProjectViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
 # ==========================================================================
 # POM 页面对象
 # ==========================================================================
-class PomPageViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
+class PomPageViewSet(ProjectRoleGuardMixin, BaseModelViewSetMixin, viewsets.ModelViewSet):
     serializer_class = PomPageSerializer
     audit_module = '页面对象'
     perm_map = {
-        'list': 'pom:view', 'retrieve': 'pom:view', 'create': 'pom:edit', 'update': 'pom:edit',
-        'partial_update': 'pom:edit', 'destroy': 'pom:edit',
-        'elements': 'pom:view', 'element_detail': 'pom:edit',
-        'page_actions': 'pom:view', 'page_action_detail': 'pom:edit',
-        'versions': 'pom:version', 'version_detail': 'pom:version',
-        'compare_versions': 'pom:version', 'rollback': 'pom:version',
-        'probe': 'pom:probe', 'export_code': 'pom:export',
+        'list': 'project:view', 'retrieve': 'project:view', 'create': 'project:view',
+        'update': 'project:view', 'partial_update': 'project:view', 'destroy': 'project:view',
+        'elements': 'project:view', 'element_detail': 'project:view',
+        'page_actions': 'project:view', 'page_action_detail': 'project:view',
+        'versions': 'project:view', 'version_detail': 'project:view',
+        'compare_versions': 'project:view', 'rollback': 'project:view',
+        'probe': 'project:view', 'export_code': 'project:view',
     }
 
     def get_queryset(self):
@@ -674,13 +739,13 @@ class PomPageViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
 # ==========================================================================
 # 测试用例
 # ==========================================================================
-class TestCaseViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
+class TestCaseViewSet(ProjectRoleGuardMixin, BaseModelViewSetMixin, viewsets.ModelViewSet):
     serializer_class = TestCaseListSerializer
     audit_module = '测试用例'
     perm_map = {
-        'list': 'case:view', 'retrieve': 'case:view', 'create': 'case:edit',
-        'update': 'case:edit', 'partial_update': 'case:edit', 'destroy': 'case:edit',
-        'debug': 'case:run', 'export': 'case:import', 'import_cases': 'case:import',
+        'list': 'project:view', 'retrieve': 'project:view', 'create': 'project:view',
+        'update': 'project:view', 'partial_update': 'project:view', 'destroy': 'project:view',
+        'debug': 'project:view', 'export': 'project:view', 'import_cases': 'project:view',
     }
 
     def get_queryset(self):
@@ -1045,13 +1110,13 @@ class TestCaseViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
 # ==========================================================================
 # 套件
 # ==========================================================================
-class TestSuiteViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
+class TestSuiteViewSet(ProjectRoleGuardMixin, BaseModelViewSetMixin, viewsets.ModelViewSet):
     serializer_class = TestSuiteSerializer
     audit_module = '测试套件'
     perm_map = {
-        'list': 'suite:view', 'retrieve': 'suite:view', 'create': 'suite:edit',
-        'update': 'suite:edit', 'partial_update': 'suite:edit', 'destroy': 'suite:edit',
-        'cases': 'suite:view',
+        'list': 'project:view', 'retrieve': 'project:view', 'create': 'project:view',
+        'update': 'project:view', 'partial_update': 'project:view', 'destroy': 'project:view',
+        'cases': 'project:view',
     }
 
     def get_queryset(self):
@@ -1152,13 +1217,13 @@ class TestSuiteViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
 # ==========================================================================
 # 测试计划
 # ==========================================================================
-class TestPlanViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
+class TestPlanViewSet(ProjectRoleGuardMixin, BaseModelViewSetMixin, viewsets.ModelViewSet):
     serializer_class = TestPlanSerializer
     audit_module = '测试计划'
     perm_map = {
-        'list': 'plan:view', 'retrieve': 'plan:view', 'create': 'plan:edit',
-        'update': 'plan:edit', 'partial_update': 'plan:edit', 'destroy': 'plan:edit',
-        'run': 'plan:run',
+        'list': 'project:view', 'retrieve': 'project:view', 'create': 'project:view',
+        'update': 'project:view', 'partial_update': 'project:view', 'destroy': 'project:view',
+        'run': 'project:view',
     }
 
     def get_queryset(self):

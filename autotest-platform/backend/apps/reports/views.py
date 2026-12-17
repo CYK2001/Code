@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from apps.common.exceptions import BusinessError
 from apps.common.utils import (BaseModelViewSetMixin, build_download_response, log_operation)
 from apps.projects.access import scope_queryset
+from apps.projects.views import ProjectRoleGuardMixin
 from apps.reports.models import Report
 from apps.reports.services import (export_report_pdf, render_report_html)
 
@@ -83,12 +84,12 @@ def _case_result_map(report):
     return result
 
 
-class ReportViewSet(BaseModelViewSetMixin, viewsets.ReadOnlyModelViewSet):
+class ReportViewSet(ProjectRoleGuardMixin, BaseModelViewSetMixin, viewsets.ReadOnlyModelViewSet):
     audit_module = '测试报告'
     serializer_class = ReportListSerializer
     perm_map = {
-        'list': 'report:view', 'retrieve': 'report:view', 'export': 'report:export',
-        'share': 'report:share', 'archive': 'report:archive', 'compare': 'report:compare',
+        'list': 'project:view', 'retrieve': 'project:view', 'export': 'project:view',
+        'share': 'project:view', 'archive': 'project:view', 'compare': 'project:view',
     }
 
     def get_queryset(self):

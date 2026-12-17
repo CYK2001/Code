@@ -1,8 +1,7 @@
 <template>
   <div>
     <div class="toolbar">
-      <el-button type="primary" v-perm="'suite:edit'" @click="openCreate">新增套件</el-button>
-      <span class="muted">套件是按顺序组织的用例集合，是测试任务执行的基本单位。</span>
+      <el-button type="primary" v-if="canWrite" @click="openCreate">新增套件</el-button>
     </div>
     <el-table border :data="pagedList" v-loading="loading" size="small">
       <el-table-column prop="name" label="套件名称" min-width="160" />
@@ -13,8 +12,8 @@
       <el-table-column label="操作" width="210" fixed="right">
         <template #default="{ row }">
           <span class="link" @click="viewCases(row)">查看用例</span>
-          <span class="link" style="margin-left:8px" v-perm="'suite:edit'" @click="openEdit(row)">编辑</span>
-          <span class="link danger" style="margin-left:8px" v-perm="'suite:edit'" @click="remove(row)">删除</span>
+          <span class="link" style="margin-left:8px" v-if="canWrite" @click="openEdit(row)">编辑</span>
+          <span class="link danger" style="margin-left:8px" v-if="canWrite" @click="remove(row)">删除</span>
         </template>
       </el-table-column>
       <template #empty><div class="empty-tip">暂无套件</div></template>
@@ -53,10 +52,12 @@
 
 <script setup>
 import { reactive, ref, onMounted, watch, computed } from 'vue'
+import { isProjWriter } from '../../store'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../api'
 
 const props = defineProps({ project: { type: Object, required: true } })
+const canWrite = computed(() => isProjWriter(props.project))
 const loading = ref(false)
 const list = ref([])
 const pageNo = ref(1)

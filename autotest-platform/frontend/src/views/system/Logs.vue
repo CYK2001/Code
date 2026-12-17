@@ -7,7 +7,7 @@
         <el-tab-pane label="操作日志" name="operation" />
       </el-tabs>
       <div class="toolbar">
-        <el-input v-model="filters.keyword" placeholder="用户名 / IP / 操作对象 / 动作" clearable style="width: 240px" @keyup.enter="search" />
+        <el-input v-model="filters.keyword" placeholder="姓名 / 用户名 / IP / 操作对象 / 动作" clearable style="width: 240px" @keyup.enter="search" />
         <el-select v-if="tab === 'login'" v-model="filters.success" placeholder="登录结果" clearable style="width: 120px">
           <el-option label="成功" value="1" /><el-option label="失败" value="0" />
         </el-select>
@@ -18,7 +18,9 @@
 
       <el-table border v-if="tab === 'login'" :data="list" v-loading="loading" size="small">
         <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="username" label="用户名" min-width="120" />
+        <el-table-column label="姓名" min-width="110">
+          <template #default="{ row }">{{ row.name || row.username }}</template>
+        </el-table-column>
         <el-table-column prop="ip" label="IP 地址" min-width="130" />
         <el-table-column label="结果" width="80">
           <template #default="{ row }"><el-tag :type="row.success ? 'success' : 'danger'" size="small">{{ row.success ? '成功' : '失败' }}</el-tag></template>
@@ -29,7 +31,9 @@
 
       <el-table border v-else :data="list" v-loading="loading" size="small">
         <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="username" label="操作人" min-width="100" />
+        <el-table-column label="操作人" min-width="100">
+          <template #default="{ row }">{{ row.name || row.username }}</template>
+        </el-table-column>
         <el-table-column prop="module" label="模块" min-width="100" />
         <el-table-column prop="action" label="动作" min-width="120" />
         <el-table-column prop="target" label="对象" min-width="170" show-overflow-tooltip />

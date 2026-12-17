@@ -36,9 +36,6 @@
 
     <!-- 授权 -->
     <el-dialog v-model="grant.visible" :title="`角色授权：${grant.roleName}`" width="560px">
-      <div class="toolbar" style="margin-bottom:6px">
-        <span class="muted">勾选菜单将同时勾选其全部操作权限；取消勾选菜单会同时取消其下操作权限。共 {{ permTotal }} 个权限点。</span>
-      </div>
       <div style="border:1px solid #e4e7ed;border-radius:6px;padding:8px;max-height:56vh;overflow:auto">
         <el-tree ref="treeRef" :data="permTree" show-checkbox node-key="code" default-expand-all
                  :props="{ label: 'name', children: 'children' }" :check-strictly="false">
@@ -60,7 +57,7 @@
     <!-- 新增/编辑 -->
     <el-dialog v-model="dlg.visible" :title="dlg.id ? '编辑角色' : '新增角色'" width="480px" destroy-on-close>
       <el-form :model="form" label-width="90px">
-        <el-form-item label="角色编码" required><el-input v-model="form.code" :disabled="!!dlg.id" placeholder="如 qa_lead" /></el-form-item>
+        <el-form-item label="角色编码" required><el-input v-model="form.code" :disabled="!!dlg.id" /></el-form-item>
         <el-form-item label="角色名称" required><el-input v-model="form.name" /></el-form-item>
         <el-form-item label="数据范围">
           <el-radio-group v-model="form.data_scope">
@@ -100,19 +97,12 @@ const list = ref([])
 const pageNo = ref(1)
 const pagedList = computed(() => { const m = Math.max(1, Math.ceil(list.value.length / 10)); const p = Math.min(pageNo.value, m); return list.value.slice((p - 1) * 10, p * 10) })
 const permTree = ref([])
-const permTotal = ref(0)
 const treeRef = ref(null)
 
 const grant = reactive({ visible: false, roleId: null, roleName: '', saving: false })
 const dlg = reactive({ visible: false, id: null, saving: false })
 const form = reactive({ code: '', name: '', description: '', data_scope: 'PROJECT' })
 const copy = reactive({ visible: false, sourceId: null, source: '', code: '', name: '', saving: false })
-
-function countPerms(nodes) {
-  let n = 0
-  for (const x of nodes || []) n += 1 + countPerms(x.children)
-  return n
-}
 
 async function load() {
   loading.value = true
@@ -173,7 +163,6 @@ async function openGrant(row) {
   grant.visible = true
   if (!permTree.value.length) {
     permTree.value = await api.get('/permissions/tree')
-    permTotal.value = countPerms(permTree.value)
   }
   await nextTick()
   treeRef.value.setCheckedKeys(row.permission_codes || [])

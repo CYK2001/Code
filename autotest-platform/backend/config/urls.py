@@ -4,7 +4,6 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.http import HttpResponse, JsonResponse
 from django.urls import include, path, re_path
-from django.views.static import serve
 from rest_framework.routers import DefaultRouter
 
 from apps.accounts.views import (CaptchaView, ChangePasswordView, DashboardView, EmailSettingView,
@@ -68,9 +67,6 @@ urlpatterns = [
 
     path('api/', include(router.urls)),
     re_path(r'^api/.*$', api_not_found),
-
-    # 演示被测系统（供页面对象探测与执行引擎联调使用）
-    path('demo/<path:path>', serve, {'document_root': os.path.join(settings.BASE_DIR, 'static', 'demo')}),
 
     # 报告公网分享页（无需登录）
     path('share/report/<str:token>/download', share_report_download),

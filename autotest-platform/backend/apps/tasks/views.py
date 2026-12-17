@@ -7,15 +7,16 @@ from rest_framework.response import Response
 from apps.common.exceptions import BusinessError
 from apps.common.utils import BaseModelViewSetMixin, log_operation
 from apps.projects.access import scope_queryset
+from apps.projects.views import ProjectRoleGuardMixin
 from apps.tasks.models import Task
 from apps.tasks.serializers import TaskDetailSerializer, TaskListSerializer
 
 
-class TaskViewSet(BaseModelViewSetMixin, viewsets.ReadOnlyModelViewSet):
+class TaskViewSet(ProjectRoleGuardMixin, BaseModelViewSetMixin, viewsets.ReadOnlyModelViewSet):
     audit_module = '测试任务'
     serializer_class = TaskListSerializer
     perm_map = {
-        'list': 'task:view', 'retrieve': 'task:view', 'cancel': 'task:cancel',
+        'list': 'project:view', 'retrieve': 'project:view', 'cancel': 'project:view',
     }
 
     def get_queryset(self):

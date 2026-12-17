@@ -21,13 +21,9 @@
       </div>
       <el-table border :data="list" v-loading="loading" size="small" style="width: 100%">
         <el-table-column prop="id" label="ID" width="54" />
-        <el-table-column label="用户" min-width="140">
-          <template #default="{ row }">
-            <div class="u-cell">
-              <span class="u-name">{{ row.name || '-' }}</span>
-              <span class="u-sub">{{ row.username }}</span>
-            </div>
-          </template>
+        <el-table-column prop="username" label="用户名" width="130" show-overflow-tooltip />
+        <el-table-column prop="name" label="姓名" min-width="100">
+          <template #default="{ row }">{{ row.name || '-' }}</template>
         </el-table-column>
         <el-table-column prop="email" label="邮箱" min-width="150" show-overflow-tooltip />
         <el-table-column prop="department" label="部门" width="92" show-overflow-tooltip />
@@ -71,8 +67,8 @@
         <el-form-item v-if="!dialog.id" label="初始密码" required>
           <el-input v-model="form.password" type="password" show-password placeholder="至少 8 位，留空将使用默认密码 88888888" />
         </el-form-item>
-        <el-form-item label="姓名"><el-input v-model="form.name" /></el-form-item>
-        <el-form-item label="邮箱"><el-input v-model="form.email" /></el-form-item>
+        <el-form-item label="姓名" required><el-input v-model="form.name" placeholder="必填" /></el-form-item>
+        <el-form-item label="邮箱" required><el-input v-model="form.email" placeholder="必填，用于接收任务通知" /></el-form-item>
         <el-form-item label="部门"><el-input v-model="form.department" /></el-form-item>
         <el-form-item label="联系方式"><el-input v-model="form.phone" /></el-form-item>
         <el-form-item label="角色" required>
@@ -89,8 +85,7 @@
 
     <!-- 批量导入 -->
     <el-dialog v-model="imp.visible" title="批量导入用户" width="560px">
-      <p class="muted" style="margin-top:0">支持 CSV / XLSX，列：username、name、email、department、phone、role、password，单次不超过 500 条。
-        <span class="link" @click="downloadTemplate">下载模板</span></p>
+      <p class="muted" style="margin-top:0"><span class="link" @click="downloadTemplate">下载模板</span></p>
       <el-upload ref="uploadRef" drag :limit="1" :auto-upload="false" accept=".csv,.xlsx"
                  :on-change="(f) => (imp.file = f.raw)" :on-remove="() => (imp.file = null)">
         <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
@@ -162,6 +157,9 @@ function openEdit(row) {
   dialog.visible = true
 }
 async function saveUser() {
+  if (!form.name.trim()) { ElMessage.warning('姓名不能为空'); return }
+  if (!form.email.trim()) { ElMessage.warning('邮箱不能为空'); return }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) { ElMessage.warning('邮箱格式不正确'); return }
   dialog.saving = true
   try {
     if (dialog.id) {
@@ -222,7 +220,4 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.u-cell { display: flex; flex-direction: column; line-height: 1.35; }
-.u-name { font-weight: 600; color: var(--ink-800); }
-.u-sub { font-size: 12px; color: var(--ink-400); font-family: Consolas, Monaco, monospace; }
 </style>

@@ -1,8 +1,7 @@
 <template>
   <div>
     <div class="toolbar">
-      <el-button type="primary" v-perm="'plan:edit'" @click="openCreate">新增测试计划</el-button>
-      <span class="muted">测试计划绑定套件与执行环境，支持立即执行或按 5 段 Cron 表达式定时调度，可配置失败重试与结果通知。</span>
+      <el-button type="primary" v-if="canWrite" @click="openCreate">新增测试计划</el-button>
     </div>
     <el-table border :data="pagedList" v-loading="loading" size="small">
       <el-table-column prop="name" label="计划名称" min-width="160" />
@@ -26,9 +25,9 @@
       <el-table-column label="最近触发" width="140"><template #default="{ row }">{{ fmt(row.last_run_at) }}</template></el-table-column>
       <el-table-column label="操作" width="210" fixed="right">
         <template #default="{ row }">
-          <span class="link" v-perm="'plan:run'" @click="runPlan(row)">立即执行</span>
-          <span class="link" style="margin-left:8px" v-perm="'plan:edit'" @click="openEdit(row)">编辑</span>
-          <span class="link danger" style="margin-left:8px" v-perm="'plan:edit'" @click="remove(row)">删除</span>
+          <span class="link" v-if="canWrite" @click="runPlan(row)">立即执行</span>
+          <span class="link" style="margin-left:8px" v-if="canWrite" @click="openEdit(row)">编辑</span>
+          <span class="link danger" style="margin-left:8px" v-if="canWrite" @click="remove(row)">删除</span>
         </template>
       </el-table-column>
       <template #empty><div class="empty-tip">暂无测试计划，需先创建套件与测试环境</div></template>
@@ -57,18 +56,21 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item v-if="form.trigger_type === 'cron'" label="Cron 表达式" required>
-          <el-input v-model="form.cron_expr" placeholder="分 时 日 月 周，如 0 2 * * * 表示每天 02:00" />
+          <el-input v-model="form.cron_expr" placeholder="分 时 日 月 周" />
         </el-form-item>
         <el-form-item label="失败重试"><el-input-number v-model="form.retry_times" :min="0" :max="5" /></el-form-item>
         <el-form-item label="邮件通知" required>
-          <div style="display:flex;align-items:center;width:100%">
-            <el-switch v-model="form.email_enabled" active-text="开启" inactive-text="关闭" style="margin-right:10px;flex:none" />
-            <el-input v-model="form.emails" :disabled="!form.email_enabled" placeholder="多个邮箱用逗号分隔" style="flex:1;min-width:0" />
+          <div style="display:flex;align-items:flex-start;width:100%">
+            <el-switch v-model="form.email_enabled" style="margin-right:10px;flex:none;margin-top:5px" />
+            <el-select v-if="form.email_enabled" v-model="pickedIds" multiple filterable collapse-tags collapse-tags-tooltip clearable
+                       placeholder="选择接收通知的项目成员" style="flex:1;min-width:0">
+              <el-option v-for="m in memberOptions" :key="m.id" :label="m.name || m.username" :value="m.id" />
+            </el-select>
+            <span v-else class="muted" style="flex:1;padding-top:5px">开启后选择接收通知的项目成员</span>
           </div>
         </el-form-item>
         <el-form-item label="Webhook">
-          <el-input v-model="form.webhook" placeholder="接收结果推送的 URL，留空不推送" />
-        </el-form-item>
+          <el-input v-model="form.webhook" placeholder="接收结果推送的 URL，留空不推送" />        </el-form-item>
         <el-form-item label="启用状态"><el-switch v-model="form.enabled" /></el-form-item>
       </el-form>
       <template #footer>
@@ -81,11 +83,13 @@
 
 <script setup>
 import { computed, reactive, ref, onMounted, watch } from 'vue'
+import { isProjWriter } from '../../store'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../api'
 
 const props = defineProps({ project: { type: Object, required: true } })
+const canWrite = computed(() => isProjWriter(props.project))
 const router = useRouter()
 const loading = ref(false)
 const list = ref([])
@@ -93,8 +97,11 @@ const pageNo = ref(1)
 const pagedList = computed(() => { const m = Math.max(1, Math.ceil(list.value.length / 10)); const p = Math.min(pageNo.value, m); return list.value.slice((p - 1) * 10, p * 10) })
 const suites = ref([])
 const envs = ref([])
+const members = ref([])
+const pickedIds = ref([])
+const memberOptions = computed(() => members.value.filter((m) => m.email))
 const dlg = reactive({ visible: false, id: null, saving: false })
-const form = reactive({ name: '', suite: null, env: null, trigger_type: 'manual', cron_expr: '', retry_times: 0, email_enabled: true, emails: '', webhook: '', enabled: true })
+const form = reactive({ name: '', suite: null, env: null, trigger_type: 'manual', cron_expr: '', retry_times: 0, email_enabled: true, webhook: '', enabled: true })
 
 function fmt(t) { return t ? String(t).replace('T', ' ').slice(0, 16) : '' }
 function emailOn(row) {
@@ -110,17 +117,25 @@ async function load() {
   } finally { loading.value = false }
 }
 async function loadOptions() {
-  const [s, e] = await Promise.all([
+  const [s, e, ms] = await Promise.all([
     api.get('/suites/', { project: props.project.id, page_size: 200 }),
     api.get(`/projects/${props.project.id}/environments/`),
+    api.get(`/projects/${props.project.id}/members/`).catch(() => []),
   ])
   suites.value = s.results
   envs.value = e
+  members.value = ms
+}
+
+// ---- 收件人 = 选中的项目成员（无手动输入） ----
+function pickedEmails() {
+  return members.value.filter((m) => pickedIds.value.includes(m.id) && m.email).map((m) => m.email)
 }
 function openCreate() {
   dlg.id = null
   const defEnv = envs.value.find((e) => e.is_default) || envs.value[0]
-  Object.assign(form, { name: '', suite: null, env: defEnv ? defEnv.id : null, trigger_type: 'manual', cron_expr: '', retry_times: 0, email_enabled: true, emails: '', webhook: '', enabled: true })
+  Object.assign(form, { name: '', suite: null, env: defEnv ? defEnv.id : null, trigger_type: 'manual', cron_expr: '', retry_times: 0, email_enabled: true, webhook: '', enabled: true })
+  pickedIds.value = []
   dlg.visible = true
 }
 function openEdit(row) {
@@ -130,13 +145,16 @@ function openEdit(row) {
   const emailEnabled = nc.email ? nc.email.enabled !== false : true
   const webhook = nc.webhook && nc.webhook.url ? nc.webhook.url : ''
   Object.assign(form, { name: row.name, suite: row.suite, env: row.env, trigger_type: row.trigger_type,
-    cron_expr: row.cron_expr, retry_times: row.retry_times, email_enabled: emailEnabled, emails: emailTo, webhook, enabled: row.status === 'enabled' })
+    cron_expr: row.cron_expr, retry_times: row.retry_times, email_enabled: emailEnabled, webhook, enabled: row.status === 'enabled' })
+  // 回显：历史收件邮箱中匹配到项目成员的自动勾选（不匹配的手动邮箱不再保留）
+  const set = new Set(emailTo.split(/[,，;；]/).map((s) => s.trim()).filter(Boolean))
+  pickedIds.value = members.value.filter((m) => m.email && set.has(m.email)).map((m) => m.id)
   dlg.visible = true
 }
 async function save() {
   if (!form.name.trim() || !form.suite || !form.env) { ElMessage.warning('请填写计划名称并选择套件与环境'); return }
-  const emails = form.emails.split(',').map((s) => s.trim()).filter(Boolean)
-  if (form.email_enabled && !emails.length) { ElMessage.warning('已开启邮件通知，请填写至少一个收件邮箱'); return }
+  const emails = form.email_enabled ? pickedEmails() : []
+  if (form.email_enabled && !emails.length) { ElMessage.warning('已开启邮件通知，请选择至少一个接收成员'); return }
   const notify = {}
   if (emails.length) notify.email = { to: emails, enabled: form.email_enabled }
   if (form.webhook.trim()) notify.webhook = { url: form.webhook.trim() }

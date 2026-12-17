@@ -31,11 +31,11 @@
         <el-tab-pane label="概览" name="overview" />
         <el-tab-pane label="项目成员" name="members" />
         <el-tab-pane label="测试环境" name="envs" />
-        <el-tab-pane v-if="hasPerm('pom:view')" label="页面对象 (POM)" name="pages" />
-        <el-tab-pane v-if="hasPerm('case:view')" label="测试用例" name="cases" />
-        <el-tab-pane v-if="hasPerm('suite:view')" label="测试套件" name="suites" />
-        <el-tab-pane v-if="hasPerm('plan:view')" label="测试计划" name="plans" />
-        <el-tab-pane v-if="hasPerm('task:view')" label="任务" name="tasks" />
+        <el-tab-pane v-if="hasPerm('pom:view') || !!project.my_role" label="页面对象" name="pages" />
+        <el-tab-pane v-if="hasPerm('case:view') || !!project.my_role" label="测试用例" name="cases" />
+        <el-tab-pane v-if="hasPerm('suite:view') || !!project.my_role" label="测试套件" name="suites" />
+        <el-tab-pane v-if="hasPerm('plan:view') || !!project.my_role" label="测试计划" name="plans" />
+        <el-tab-pane v-if="hasPerm('task:view') || !!project.my_role" label="任务" name="tasks" />
       </el-tabs>
 
       <div v-if="tab === 'overview'" v-loading="loading">

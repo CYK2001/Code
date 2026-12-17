@@ -7,7 +7,7 @@
       </el-select>
       <el-button type="primary" @click="load">查询</el-button>
       <span class="spacer"></span>
-      <el-button type="primary" v-perm="'pom:edit'" @click="openPageCreate">新增页面对象</el-button>
+      <el-button type="primary" v-if="canWrite" @click="openPageCreate">新增页面对象</el-button>
     </div>
 
     <el-table border :data="pagedPages" v-loading="loading" size="small">
@@ -27,11 +27,11 @@
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="{ row }">
           <span class="link" @click="openDrawer(row)">元素/动作</span>
-          <span class="link" style="margin-left:8px" v-perm="'pom:edit'" @click="openPageEdit(row)">编辑</span>
-          <span class="link danger" style="margin-left:8px" v-perm="'pom:edit'" @click="removePage(row)">删除</span>
+          <span class="link" style="margin-left:8px" v-if="canWrite" @click="openPageEdit(row)">编辑</span>
+          <span class="link danger" style="margin-left:8px" v-if="canWrite" @click="removePage(row)">删除</span>
         </template>
       </el-table-column>
-      <template #empty><div class="empty-tip">暂无页面对象，点击“新增页面对象”按 POM 方式定义页面、元素与动作</div></template>
+      <template #empty><div class="empty-tip">暂无页面对象</div></template>
     </el-table>
     <div class="pager">
       <el-pagination background layout="total, prev, pager, next" :total="pages.length" v-model:current-page="pageNo" :page-size="10" />
@@ -40,10 +40,10 @@
     <!-- 页面对象新增/编辑 -->
     <el-dialog v-model="pageDlg.visible" :title="pageDlg.id ? '编辑页面对象' : '新增页面对象'" width="520px" destroy-on-close>
       <el-form :model="pageForm" label-width="96px">
-        <el-form-item label="所属模块"><el-input v-model="pageForm.module" placeholder="如 登录 / 订单" /></el-form-item>
+        <el-form-item label="所属模块"><el-input v-model="pageForm.module" /></el-form-item>
         <el-form-item label="页面名称" required><el-input v-model="pageForm.name" /></el-form-item>
-        <el-form-item label="类名标识" required><el-input v-model="pageForm.class_name" placeholder="如 LoginPage（项目内唯一）" /></el-form-item>
-        <el-form-item label="页面路由" required><el-input v-model="pageForm.route" placeholder="相对被测系统地址的路径，如 login.html" /></el-form-item>
+        <el-form-item label="类名标识" required><el-input v-model="pageForm.class_name" placeholder="项目内唯一" /></el-form-item>
+        <el-form-item label="页面路由" required><el-input v-model="pageForm.route" placeholder="相对被测系统地址的路径" /></el-form-item>
         <el-form-item label="描述"><el-input v-model="pageForm.description" /></el-form-item>
         <el-form-item label="状态">
           <el-radio-group v-model="pageForm.status"><el-radio value="enabled">启用</el-radio><el-radio value="disabled">停用</el-radio></el-radio-group>
@@ -61,14 +61,13 @@
         <div class="toolbar">
           <span class="muted">路由：{{ drawer.page.route }}　当前版本：v{{ drawer.page.version }}</span>
           <span class="spacer"></span>
-          <el-button size="small" v-perm="'pom:probe'" :loading="probeDlg.loading" @click="probeAll">在线探测全部元素</el-button>
-          <el-button size="small" v-perm="'pom:export'" @click="showCode">导出 POM 代码</el-button>
+          <el-button size="small" v-if="canWrite" :loading="probeDlg.loading" @click="probeAll">在线探测全部元素</el-button>
+          <el-button size="small" @click="showCode">导出 POM 代码</el-button>
         </div>
         <el-tabs v-model="drawer.tab">
           <el-tab-pane label="页面元素" name="elements">
             <div class="toolbar">
-              <el-button size="small" type="primary" v-perm="'pom:edit'" @click="openElCreate">新增元素</el-button>
-              <span class="muted">元素由名称、定位方式、定位表达式与等待策略描述。</span>
+              <el-button size="small" type="primary" v-if="canWrite" @click="openElCreate">新增元素</el-button>
             </div>
             <el-table border :data="elements" size="small">
               <el-table-column prop="seq" label="序" width="50" />
@@ -80,8 +79,8 @@
               <el-table-column prop="description" label="描述" min-width="120" show-overflow-tooltip />
               <el-table-column label="操作" width="120">
                 <template #default="{ row }">
-                  <span class="link" v-perm="'pom:edit'" @click="openElEdit(row)">编辑</span>
-                  <span class="link danger" style="margin-left:8px" v-perm="'pom:edit'" @click="removeElement(row)">删除</span>
+                  <span class="link" v-if="canWrite" @click="openElEdit(row)">编辑</span>
+                  <span class="link danger" style="margin-left:8px" v-if="canWrite" @click="removeElement(row)">删除</span>
                 </template>
               </el-table-column>
               <template #empty><div class="empty-tip">暂无元素</div></template>
@@ -90,8 +89,7 @@
 
           <el-tab-pane label="页面动作" name="actions">
             <div class="toolbar">
-              <el-button size="small" type="primary" v-perm="'pom:edit'" @click="openActCreate">新增动作</el-button>
-              <span class="muted">页面动作由若干元素操作组成（如 登录操作 = 输入账号 + 输入密码 + 点击登录），用例步骤可直接调用。</span>
+              <el-button size="small" type="primary" v-if="canWrite" @click="openActCreate">新增动作</el-button>
             </div>
             <el-table border :data="actions" size="small">
               <el-table-column prop="name" label="动作名称" min-width="130" />
@@ -99,8 +97,8 @@
               <el-table-column label="步骤数" width="70"><template #default="{ row }">{{ row.steps.length }}</template></el-table-column>
               <el-table-column label="操作" width="120">
                 <template #default="{ row }">
-                  <span class="link" v-perm="'pom:edit'" @click="openActEdit(row)">编辑</span>
-                  <span class="link danger" style="margin-left:8px" v-perm="'pom:edit'" @click="removeAction(row)">删除</span>
+                  <span class="link" v-if="canWrite" @click="openActEdit(row)">编辑</span>
+                  <span class="link danger" style="margin-left:8px" v-if="canWrite" @click="removeAction(row)">删除</span>
                 </template>
               </el-table-column>
               <template #empty><div class="empty-tip">暂无页面动作</div></template>
@@ -117,7 +115,6 @@
                 <el-option v-for="v in versions" :key="v.version" :label="`v${v.version}`" :value="v.version" />
               </el-select>
               <el-button size="small" @click="compareVersions">对比版本</el-button>
-              <span class="muted">每次保存页面/元素/动作都会生成版本快照；任务执行使用创建时刻的版本快照。</span>
             </div>
             <el-table border :data="versions" size="small">
               <el-table-column label="版本" width="70"><template #default="{ row }">v{{ row.version }}</template></el-table-column>
@@ -127,7 +124,7 @@
               <el-table-column label="操作" width="180">
                 <template #default="{ row }">
                   <span class="link" @click="viewVersion(row)">查看快照</span>
-                  <span class="link" style="margin-left:8px" v-perm="'pom:version'" @click="rollback(row)">回滚到此版本</span>
+                  <span class="link" style="margin-left:8px" v-if="canWrite" @click="rollback(row)">回滚到此版本</span>
                 </template>
               </el-table-column>
               <template #empty><div class="empty-tip">暂无版本</div></template>
@@ -156,13 +153,13 @@
     <!-- 元素编辑 -->
     <el-dialog v-model="elementDlg.visible" :title="elementDlg.id ? '编辑元素' : '新增元素'" width="520px" destroy-on-close>
       <el-form :model="elementForm" label-width="100px">
-        <el-form-item label="元素名称" required><el-input v-model="elementForm.name" placeholder="如 username / login_btn（同页面唯一）" /></el-form-item>
+        <el-form-item label="元素名称" required><el-input v-model="elementForm.name" placeholder="同页面唯一" /></el-form-item>
         <el-form-item label="定位方式" required>
           <el-select v-model="elementForm.locator_type" style="width: 200px">
             <el-option v-for="t in locatorTypes" :key="t.value" :label="t.label" :value="t.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="定位表达式" required><el-input v-model="elementForm.locator_value" placeholder="如 username 或 #loginBtn" /></el-form-item>
+        <el-form-item label="定位表达式" required><el-input v-model="elementForm.locator_value" /></el-form-item>
         <el-form-item label="等待策略">
           <el-select v-model="elementForm.wait_condition" style="width: 200px">
             <el-option label="等待可见" value="visible" /><el-option label="等待存在" value="presence" /><el-option label="等待可点击" value="clickable" />
@@ -247,10 +244,12 @@
 
 <script setup>
 import { computed, reactive, ref, onMounted, watch } from 'vue'
+import { isProjWriter } from '../../store'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../api'
 
 const props = defineProps({ project: { type: Object, required: true } })
+const canWrite = computed(() => isProjWriter(props.project))
 
 const locatorTypes = [
   { value: 'id', label: 'ID' }, { value: 'css', label: 'CSS Selector' }, { value: 'xpath', label: 'XPath' },

@@ -11,7 +11,7 @@
                 title="配置平台发件邮箱，用于任务完成 / 异常的邮件通知。此处配置优先于 backend/.env 中的 EMAIL_* 配置；SMTP 密码一般为邮箱服务的「授权码」而非登录密码。" />
       <el-form label-width="120px" style="max-width:560px" v-loading="loading">
         <el-form-item label="SMTP 服务器">
-          <el-input v-model="form.host" placeholder="如 smtp.qq.com / smtp.163.com" clearable />
+          <el-input v-model="form.host" clearable />
         </el-form-item>
         <el-form-item label="端口">
           <el-input v-model="form.port" placeholder="SSL 常用 465，非加密 25" clearable style="width:200px" />
@@ -20,14 +20,14 @@
           <el-switch v-model="form.use_ssl" />
         </el-form-item>
         <el-form-item label="发件账号">
-          <el-input v-model="form.user" placeholder="如 test@qq.com" clearable />
+          <el-input v-model="form.user" clearable />
         </el-form-item>
         <el-form-item label="密码 / 授权码">
           <el-input v-model="form.password" type="password" show-password clearable
                     :placeholder="form.password_set ? '已设置，留空表示不修改' : '邮箱 SMTP 授权码'" />
         </el-form-item>
         <el-form-item label="发件人名称">
-          <el-input v-model="form.from_name" placeholder="如：自动化测试平台（收件箱里显示的名字）" clearable />
+          <el-input v-model="form.from_name" clearable />
         </el-form-item>
         <el-form-item label="默认发件人">
           <el-input v-model="form.from_email" placeholder="留空则使用发件账号" clearable />

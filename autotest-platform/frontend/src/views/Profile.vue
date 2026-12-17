@@ -7,8 +7,8 @@
         <el-form :model="info" label-width="90px" style="max-width: 460px">
           <el-form-item label="用户名"><el-input :model-value="store.user?.username" disabled /></el-form-item>
           <el-form-item label="角色"><el-tag v-for="r in store.user?.roles || []" :key="r.code" size="small" style="margin-right:4px">{{ r.name }}</el-tag></el-form-item>
-          <el-form-item label="姓名"><el-input v-model="info.name" /></el-form-item>
-          <el-form-item label="邮箱"><el-input v-model="info.email" /></el-form-item>
+          <el-form-item label="姓名" required><el-input v-model="info.name" /></el-form-item>
+          <el-form-item label="邮箱" required><el-input v-model="info.email" placeholder="必填，用于接收任务通知" /></el-form-item>
           <el-form-item label="部门"><el-input v-model="info.department" /></el-form-item>
           <el-form-item label="联系方式"><el-input v-model="info.phone" /></el-form-item>
           <el-form-item><el-button type="primary" :loading="savingInfo" @click="saveInfo">保存资料</el-button></el-form-item>
@@ -22,7 +22,6 @@
           <el-form-item label="确认新密码"><el-input v-model="pwd.confirm" type="password" show-password /></el-form-item>
           <el-form-item><el-button type="primary" :loading="savingPwd" @click="changePwd">修改密码</el-button></el-form-item>
         </el-form>
-        <p class="muted">修改密码后，其他设备上的登录将立即失效。会话空闲超过 30 分钟自动退出，需重新登录。</p>
       </div>
     </div>
   </div>
@@ -45,6 +44,9 @@ onMounted(() => {
 })
 
 async function saveInfo() {
+  if (!info.name.trim()) { ElMessage.warning('姓名不能为空'); return }
+  if (!info.email.trim()) { ElMessage.warning('邮箱不能为空'); return }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(info.email.trim())) { ElMessage.warning('邮箱格式不正确'); return }
   savingInfo.value = true
   try {
     await api.put('/auth/profile', { ...info })

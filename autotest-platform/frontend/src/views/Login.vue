@@ -10,7 +10,7 @@
           <h2>让每一次回归测试<br />都自动、可信、可追溯</h2>
           <p>面向 Web 应用的页面对象化测试平台，从用例编排到执行报告一站式闭环。</p>
           <ul class="features">
-            <li><el-icon><CircleCheck /></el-icon>POM 页面对象与版本管理</li>
+            <li><el-icon><CircleCheck /></el-icon>页面对象与版本管理</li>
             <li><el-icon><CircleCheck /></el-icon>用例、套件、计划灵活编排</li>
             <li><el-icon><CircleCheck /></el-icon>Selenium 执行引擎稳定驱动</li>
             <li><el-icon><CircleCheck /></el-icon>报告导出、分享与对比分析</li>

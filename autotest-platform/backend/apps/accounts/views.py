@@ -4,7 +4,6 @@ import io
 import random
 import re
 import secrets
-import string
 from datetime import timedelta
 from urllib.parse import quote
 
@@ -172,9 +171,20 @@ class MeView(BaseAPIView):
 class ProfileView(APIView):
     def put(self, request):
         user = request.user
+        import re as _re
+        updates = {}
         for field in ('name', 'email', 'department', 'phone'):
             if field in request.data:
-                setattr(user, field, str(request.data.get(field) or '')[:128])
+                updates[field] = str(request.data.get(field) or '').strip()
+        if 'name' in updates and not updates['name']:
+            raise BusinessError('姓名不能为空')
+        if 'email' in updates:
+            if not updates['email']:
+                raise BusinessError('邮箱不能为空')
+            if not _re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', updates['email']):
+                raise BusinessError('邮箱格式不正确')
+        for field, val in updates.items():
+            setattr(user, field, val[:128])
         user.save(update_fields=['name', 'email', 'department', 'phone', 'updated_at'])
         log_operation(request, '个人中心', '修改个人资料', user.username)
         return Response(UserSerializer(user).data)
@@ -209,10 +219,6 @@ class ChangePasswordView(APIView):
 def _active_admin_ids():
     return set(User.objects.filter(is_deleted=False, status=User.STATUS_ACTIVE)
                .filter(Q(is_superuser=True) | Q(user_roles__role__code='admin')).values_list('id', flat=True))
-
-
-def _parse_bool(v):
-    return str(v).lower() in ('1', 'true', 'yes', 'on')
 
 
 class UserViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
@@ -384,6 +390,14 @@ class UserViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
                     raise BusinessError('用户名格式不合法')
                 if username in seen or User.objects.filter(username=username).exists():
                     raise BusinessError('用户名已存在')
+                name = str(row.get('name') or row.get('姓名') or '').strip()
+                if not name:
+                    raise BusinessError('姓名不能为空')
+                email = str(row.get('email') or row.get('邮箱') or '').strip()
+                if not email:
+                    raise BusinessError('邮箱不能为空')
+                if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+                    raise BusinessError(f'邮箱格式不正确: {email}')
                 password = str(row.get('password') or row.get('密码') or '').strip() or '88888888'
                 validate_password_strength(password, username)
                 role_text = str(row.get('role') or row.get('角色') or 'tester').strip()
@@ -396,9 +410,7 @@ class UserViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
                     roles.append(role)
                 seen.add(username)
                 valid.append({
-                    'username': username, 'password': password,
-                    'name': str(row.get('name') or row.get('姓名') or '').strip(),
-                    'email': str(row.get('email') or row.get('邮箱') or '').strip(),
+                    'username': username, 'password': password, 'name': name, 'email': email,
                     'department': str(row.get('department') or row.get('部门') or '').strip(),
                     'phone': str(row.get('phone') or row.get('联系方式') or '').strip(),
                     'roles': roles,
@@ -605,7 +617,13 @@ class LoginLogView(BaseAPIView):
         qs = LoginLog.objects.all().order_by('-id')
         keyword = request.query_params.get('keyword')
         if keyword:
-            qs = qs.filter(Q(username__icontains=keyword) | Q(ip__icontains=keyword))
+            cond = Q(username__icontains=keyword) | Q(ip__icontains=keyword)
+            # 支持按姓名搜索：命中姓名的用户名一并纳入
+            name_hits = list(User.objects.filter(name__icontains=keyword)
+                             .values_list('username', flat=True)[:200])
+            if name_hits:
+                cond |= Q(username__in=name_hits)
+            qs = qs.filter(cond)
         success = request.query_params.get('success')
         if success in ('0', '1', 'true', 'false'):
             qs = qs.filter(success=success in ('1', 'true'))
@@ -616,8 +634,14 @@ class LoginLogView(BaseAPIView):
             qs = qs.filter(created_at__date__lte=d_to)
         paginator = StandardPagination()
         page = paginator.paginate_queryset(qs, request)
+        # 附带姓名：前端除用户管理外统一展示姓名（回退用户名）
+        unames = {x.username for x in page}
+        name_map = dict(User.objects.filter(username__in=unames)
+                        .values_list('username', 'name'))
         results = [{
-            'id': x.id, 'username': x.username, 'ip': x.ip, 'success': x.success,
+            'id': x.id, 'username': x.username,
+            'name': name_map.get(x.username, '') or x.username,
+            'ip': x.ip, 'success': x.success,
             'message': x.message, 'created_at': x.created_at,
         } for x in page]
         return paginator.get_paginated_response(results)
@@ -630,8 +654,14 @@ class OperationLogView(BaseAPIView):
         qs = OperationLog.objects.all().order_by('-id')
         keyword = request.query_params.get('keyword')
         if keyword:
-            qs = qs.filter(Q(username__icontains=keyword) | Q(action__icontains=keyword) |
-                           Q(target__icontains=keyword) | Q(module__icontains=keyword))
+            cond = (Q(username__icontains=keyword) | Q(action__icontains=keyword) |
+                    Q(target__icontains=keyword) | Q(module__icontains=keyword))
+            # 支持按姓名搜索：命中姓名的用户名一并纳入
+            name_hits = list(User.objects.filter(name__icontains=keyword)
+                             .values_list('username', flat=True)[:200])
+            if name_hits:
+                cond |= Q(username__in=name_hits)
+            qs = qs.filter(cond)
         module = request.query_params.get('module')
         if module:
             qs = qs.filter(module=module)
@@ -642,8 +672,14 @@ class OperationLogView(BaseAPIView):
             qs = qs.filter(created_at__date__lte=d_to)
         paginator = StandardPagination()
         page = paginator.paginate_queryset(qs, request)
+        # 附带姓名：前端除用户管理外统一展示姓名（回退用户名）
+        unames = {x.username for x in page}
+        name_map = dict(User.objects.filter(username__in=unames)
+                        .values_list('username', 'name'))
         results = [{
-            'id': x.id, 'username': x.username, 'module': x.module, 'action': x.action,
+            'id': x.id, 'username': x.username,
+            'name': name_map.get(x.username, '') or x.username,
+            'module': x.module, 'action': x.action,
             'target': x.target, 'detail': x.detail, 'ip': x.ip, 'created_at': x.created_at,
         } for x in page]
         return paginator.get_paginated_response(results)

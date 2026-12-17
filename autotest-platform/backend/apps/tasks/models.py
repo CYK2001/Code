@@ -44,10 +44,6 @@ class Task(models.Model):
         return f'{self.name}(#{self.id})'
 
     @property
-    def executed_cases(self):
-        return max(self.total_cases - self.skipped_cases, 0)
-
-    @property
     def duration_ms(self):
         if self.started_at and self.finished_at:
             return int((self.finished_at - self.started_at).total_seconds() * 1000)

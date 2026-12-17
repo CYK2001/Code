@@ -37,7 +37,7 @@
         <template #default="{ row }">
           <span class="link" @click="openDetail(row.id)">详情</span>
           <span class="link" style="margin-left:8px" v-if="row.report_id" @click="$router.push(`/reports/${row.report_id}`)">报告</span>
-          <span class="link danger" style="margin-left:8px" v-if="isActive(row.status)" v-perm="'task:cancel'" @click="cancelTask(row)">取消</span>
+          <span class="link danger" style="margin-left:8px" v-if="isActive(row.status) && canWrite" @click="cancelTask(row)">取消</span>
         </template>
       </el-table-column>
       <template #empty><div class="empty-tip">本项目暂无任务，可在「测试计划」中立即执行计划，或在「测试用例」中调试运行</div></template>
@@ -54,7 +54,7 @@
           <b style="font-size:15px">{{ detail.name }}</b>
           <span class="spacer"></span>
           <el-button v-if="detail.report_id" type="primary" size="small" @click="$router.push(`/reports/${detail.report_id}`)">查看报告</el-button>
-          <el-button v-if="isActive(detail.status)" type="danger" size="small" v-perm="'task:cancel'" @click="cancelTask(detail)">取消任务</el-button>
+          <el-button v-if="isActive(detail.status) && canWrite" type="danger" size="small" @click="cancelTask(detail)">取消任务</el-button>
         </div>
         <el-alert v-if="detail.error_msg" type="error" :closable="false" :title="'任务执行异常'" :description="detail.error_msg" style="margin-bottom:10px" />
         <el-descriptions :column="3" border size="small">
@@ -117,11 +117,13 @@
 
 <script setup>
 import { reactive, ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { isProjWriter } from '../../store'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../api'
 
 const props = defineProps({ project: { type: Object, required: true }, focus: { type: [Number, String], default: '' } })
+const canWrite = computed(() => isProjWriter(props.project))
 const route = useRoute()
 const router = useRouter()
 

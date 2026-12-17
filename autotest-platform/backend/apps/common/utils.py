@@ -73,16 +73,6 @@ def decrypt_text(cipher):
         return ''
 
 
-def mask_secret(value):
-    """脱敏展示：保留前后 1 位。"""
-    if not value:
-        return ''
-    text = str(value)
-    if len(text) <= 2:
-        return '*' * len(text)
-    return text[0] + '*' * (len(text) - 2) + text[-1]
-
-
 def now():
     return timezone.now()
 

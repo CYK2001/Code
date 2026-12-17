@@ -61,8 +61,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         if not request:
             return ''
-        if request.user.is_superuser or request.user.get_data_scope() == 'ALL':
-            return 'admin'
+        # 项目角色只由成员表决定，系统角色不参与（超管/ALL 不自动视为项目管理员）
         m = ProjectMember.objects.filter(project=obj, user_id=request.user.id).first()
         return m.project_role if m else ''
 

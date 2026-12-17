@@ -45,8 +45,8 @@ class UserCreateSerializer(serializers.Serializer):
     DEFAULT_PASSWORD = '88888888'
     username = serializers.CharField(max_length=64)
     password = serializers.CharField(max_length=64, required=False, allow_blank=True, default=DEFAULT_PASSWORD)
-    name = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
-    email = serializers.CharField(max_length=128, required=False, allow_blank=True, default='')
+    name = serializers.CharField(max_length=64)
+    email = serializers.CharField(max_length=128)
     department = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default='')
     role_codes = serializers.ListField(child=serializers.CharField(), required=False)
@@ -60,6 +60,20 @@ class UserCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError('用户名已存在')
         return value
 
+    def validate_name(self, value):
+        value = (value or '').strip()
+        if not value:
+            raise serializers.ValidationError('姓名不能为空')
+        return value
+
+    def validate_email(self, value):
+        value = (value or '').strip()
+        if not value:
+            raise serializers.ValidationError('邮箱不能为空')
+        if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', value):
+            raise serializers.ValidationError('邮箱格式不正确')
+        return value
+
     def validate_password(self, value):
         value = (value or '').strip() or self.DEFAULT_PASSWORD
         return validate_password_strength(value, self.initial_data.get('username'))
@@ -71,6 +85,20 @@ class UserUpdateSerializer(serializers.Serializer):
     department = serializers.CharField(max_length=64, required=False, allow_blank=True)
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True)
     role_codes = serializers.ListField(child=serializers.CharField(), required=False)
+
+    def validate_name(self, value):
+        value = (value or '').strip()
+        if not value:
+            raise serializers.ValidationError('姓名不能为空')
+        return value
+
+    def validate_email(self, value):
+        value = (value or '').strip()
+        if not value:
+            raise serializers.ValidationError('邮箱不能为空')
+        if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', value):
+            raise serializers.ValidationError('邮箱格式不正确')
+        return value
 
 
 class RoleSerializer(serializers.ModelSerializer):

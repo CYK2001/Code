@@ -11,11 +11,11 @@
       <el-button type="primary" @click="search">查询</el-button>
       <el-switch v-model="treeMode" active-text="按页面分组" style="margin-left:8px" @change="search" />
       <span class="spacer"></span>
-      <el-button v-perm="'case:import'" @click="exportCases('json')">导出 JSON{{ selRows.length ? `（已选 ${selRows.length}）` : '' }}</el-button>
-      <el-button v-perm="'case:import'" @click="exportCases('xlsx')">导出 XLSX{{ selRows.length ? `（已选 ${selRows.length}）` : '' }}</el-button>
-      <el-button v-perm="'case:import'" @click="openImport">导入用例</el-button>
-      <el-button type="primary" v-perm="'case:edit'" @click="openCreate">新增用例</el-button>
-      <el-button v-perm="'case:edit'" type="danger" plain :disabled="!selRows.length" @click="removeSelected">
+      <el-button v-if="canWrite" @click="exportCases('json')">导出 JSON{{ selRows.length ? `（已选 ${selRows.length}）` : '' }}</el-button>
+      <el-button v-if="canWrite" @click="exportCases('xlsx')">导出 XLSX{{ selRows.length ? `（已选 ${selRows.length}）` : '' }}</el-button>
+      <el-button v-if="canWrite" @click="openImport">导入用例</el-button>
+      <el-button type="primary" v-if="canWrite" @click="openCreate">新增用例</el-button>
+      <el-button v-if="canWrite" type="danger" plain :disabled="!selRows.length" @click="removeSelected">
         删除选中{{ selRows.length ? `（${selRows.length}）` : '' }}</el-button>
     </div>
 
@@ -61,9 +61,9 @@
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <template v-if="!row.isPage">
-            <span class="link" v-perm="'case:edit'" @click="openEdit(row)">编辑</span>
-            <span class="link" style="margin-left:8px" v-perm="'case:run'" @click="openDebug(row)">调试运行</span>
-            <span class="link danger" style="margin-left:8px" v-perm="'case:edit'" @click="removeCase(row)">删除</span>
+            <span class="link" v-if="canWrite" @click="openEdit(row)">编辑</span>
+            <span class="link" style="margin-left:8px" v-if="canWrite" @click="openDebug(row)">调试运行</span>
+            <span class="link danger" style="margin-left:8px" v-if="canWrite" @click="removeCase(row)">删除</span>
           </template>
         </template>
       </el-table-column>
@@ -74,7 +74,7 @@
                      v-model:page-size="pageSize" :page-sizes="[10, 20, 50]" @current-change="load" @size-change="search" />
     </div>
     <div v-else class="pager">
-      <span class="muted">共 {{ total }} 条用例，按页面分组展示</span>
+      <span class="muted">共 {{ total }} 条用例</span>
     </div>
 
     <!-- 用例编辑 -->
@@ -82,9 +82,9 @@
       <div class="section-title" style="margin-top:0">基本信息</div>
       <el-form :model="form" label-width="80px" size="small">
         <div class="form-grid">
-          <el-form-item label="用例编号" required><el-input v-model="form.code" placeholder="如 CASE-001" /></el-form-item>
+          <el-form-item label="用例编号" required><el-input v-model="form.code" /></el-form-item>
           <el-form-item label="用例名称" required><el-input v-model="form.name" placeholder="简洁描述验证目标" /></el-form-item>
-          <el-form-item label="所属模块"><el-input v-model="form.module" placeholder="如 登录 / 订单" /></el-form-item>
+          <el-form-item label="所属模块"><el-input v-model="form.module" /></el-form-item>
           <el-form-item label="优先级">
             <el-select v-model="form.priority" style="width: 100%"><el-option v-for="p in ['P0','P1','P2','P3']" :key="p" :label="p" :value="p" /></el-select>
           </el-form-item>
@@ -93,13 +93,12 @@
           </el-form-item>
           <el-form-item label="标签"><el-input v-model="form.tags" placeholder="以逗号分隔" /></el-form-item>
         </div>
-        <el-form-item label="前置条件"><el-input v-model="form.preconditions" type="textarea" :rows="1" placeholder="执行本用例前需满足的条件，如：已注册测试账号" /></el-form-item>
+        <el-form-item label="前置条件"><el-input v-model="form.preconditions" type="textarea" :rows="1" placeholder="执行本用例前需满足的条件" /></el-form-item>
         <el-form-item label="描述"><el-input v-model="form.description" type="textarea" :rows="1" /></el-form-item>
       </el-form>
 
       <div class="steps-head">
         <span class="section-title" style="margin:0">用例步骤</span>
-        <span class="muted">步骤按顺序执行，某步失败后用例终止并截图，继续执行下一条用例</span>
         <span class="spacer"></span>
         <el-button size="small" type="primary" plain @click="addStep"><el-icon style="margin-right:4px"><Plus /></el-icon>添加步骤</el-button>
       </div>
@@ -122,7 +121,7 @@
               <el-option v-for="a in actionOptions(st)" :key="a.id" :label="a.name" :value="a.id" />
             </el-select>
             <el-input v-if="st.operation === 'input' || st.operation === 'select'" v-model="st.value" size="small" placeholder="输入/选择的值" style="width: 150px" />
-            <el-input v-if="st.operation === 'inject_cookies'" v-model="st.cookies" size="small" placeholder="Cookie：名=值，多个用分号分隔，如 token=abc; uid=1" style="width: 320px" />
+            <el-input v-if="st.operation === 'inject_cookies'" v-model="st.cookies" size="small" placeholder="Cookie：名=值，多个用分号分隔" style="width: 320px" />
             <el-select v-if="st.operation === 'press_key'" v-model="st.key" size="small" style="width: 130px">
               <el-option v-for="k in keyOptions" :key="k" :label="k" :value="k" />
             </el-select>
@@ -153,7 +152,6 @@
 
     <!-- 调试运行 -->
     <el-dialog v-model="dbg.visible" title="调试运行用例" width="440px">
-      <p style="margin-top:0">选择测试环境后提交调试任务，由执行节点在后台真实执行，提交后自动跳转到本项目「任务」页签查看每一步结果与截图。</p>
       <el-select v-model="dbg.envId" placeholder="选择测试环境" style="width: 100%">
         <el-option v-for="e in envs" :key="e.id" :label="`${e.name}（${e.base_url}）`" :value="e.id" />
       </el-select>
@@ -165,7 +163,6 @@
 
     <!-- 导入 -->
     <el-dialog v-model="imp.visible" title="导入用例" width="520px">
-      <p class="muted" style="margin-top:0">支持平台导出的 JSON 或 XLSX 文件（“用例”+“步骤”两个工作表）。用例编号重复或引用的页面/元素/动作不存在时整份文件不予导入。</p>
       <el-upload ref="uploadRef" drag :limit="1" :auto-upload="false" accept=".json,.xlsx" :on-change="(f) => (imp.file = f.raw)" :on-remove="() => (imp.file = null)">
         <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
         <div class="el-upload__text">将文件拖到此处，或<em>点击选择文件</em></div>
@@ -180,11 +177,13 @@
 
 <script setup>
 import { reactive, ref, computed, onMounted, watch } from 'vue'
+import { isProjWriter } from '../../store'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../api'
 
 const props = defineProps({ project: { type: Object, required: true } })
+const canWrite = computed(() => isProjWriter(props.project))
 const router = useRouter()
 
 const opOptions = [

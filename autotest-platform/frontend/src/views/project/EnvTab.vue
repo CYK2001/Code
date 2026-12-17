@@ -1,8 +1,7 @@
 <template>
   <div>
     <div class="toolbar">
-      <el-button type="primary" v-perm="'project:env'" @click="openCreate">新增环境</el-button>
-      <span class="muted">环境包含被测系统地址、浏览器、无头模式、默认超时与登录凭据（密码加密存储、不回显）。</span>
+      <el-button type="primary" v-if="canWrite" @click="openCreate">新增环境</el-button>
     </div>
     <el-table border :data="pagedList" v-loading="loading" size="small">
       <el-table-column prop="name" label="环境名称" min-width="130" />
@@ -21,11 +20,11 @@
       </el-table-column>
       <el-table-column label="操作" width="120" fixed="right">
         <template #default="{ row }">
-          <span class="link" v-perm="'project:env'" @click="openEdit(row)">编辑</span>
-          <span class="link danger" style="margin-left:8px" v-perm="'project:env'" @click="remove(row)">删除</span>
+          <span class="link" v-if="canWrite" @click="openEdit(row)">编辑</span>
+          <span class="link danger" style="margin-left:8px" v-if="canWrite" @click="remove(row)">删除</span>
         </template>
       </el-table-column>
-      <template #empty><div class="empty-tip">暂无测试环境，请先新增环境（被测系统地址如 http://127.0.0.1:8000/demo）</div></template>
+      <template #empty><div class="empty-tip">暂无测试环境</div></template>
     </el-table>
     <div class="pager">
       <el-pagination background layout="total, prev, pager, next" :total="list.length" v-model:current-page="pageNo" :page-size="10" />
@@ -34,7 +33,7 @@
     <el-dialog v-model="dlg.visible" :title="dlg.id ? '编辑测试环境' : '新增测试环境'" width="520px" destroy-on-close>
       <el-form :model="form" label-width="110px">
         <el-form-item label="环境名称" required><el-input v-model="form.name" /></el-form-item>
-        <el-form-item label="被测系统地址" required><el-input v-model="form.base_url" placeholder="http://127.0.0.1:8000/demo" /></el-form-item>
+        <el-form-item label="被测系统地址" required><el-input v-model="form.base_url" /></el-form-item>
         <el-form-item label="浏览器">
           <el-select v-model="form.browser" style="width: 160px">
             <el-option label="Edge" value="edge" /><el-option label="Chrome" value="chrome" /><el-option label="Firefox" value="firefox" />
@@ -59,10 +58,12 @@
 
 <script setup>
 import { computed, reactive, ref, onMounted, watch } from 'vue'
+import { isProjWriter } from '../../store'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../api'
 
 const props = defineProps({ project: { type: Object, required: true } })
+const canWrite = computed(() => isProjWriter(props.project))
 const emit = defineEmits(['refresh'])
 const list = ref([])
 const pageNo = ref(1)

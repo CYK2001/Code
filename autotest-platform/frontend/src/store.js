@@ -32,6 +32,16 @@ export function hasPerm(code) {
   return store.perms.includes(code)
 }
 
+// 项目内写权限：项目角色为 项目管理员/测试工程师（项目角色只由项目成员表决定，与系统角色无关）
+export function isProjWriter(project) {
+  return !!project && ['manager', 'tester'].includes(project.my_role) && project.status !== 'archived'
+}
+
+// 项目管理权限：本项目唯一的项目管理员（每个项目仅一名，可转交，转交后原管理员变为只读）
+export function isProjManager(project) {
+  return !!project && project.my_role === 'manager' && project.status !== 'archived'
+}
+
 export async function loadMe() {
   const data = await api.get('/auth/me', null, { silent: true })
   store.user = data.user

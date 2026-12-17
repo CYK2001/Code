@@ -9,7 +9,6 @@ import subprocess
 import tempfile
 import time
 import urllib.request
-import urllib.error
 from pathlib import Path
 
 from django.conf import settings
@@ -684,21 +683,6 @@ def _post_json(url, payload):
                                  headers={'Content-Type': 'application/json; charset=utf-8'})
     with urllib.request.urlopen(req, timeout=5) as resp:
         return resp.status
-
-
-def _ensure_share_token(report, days=30):
-    """为报告生成或续期公开分享 token（邮件链接需免登录可达）。"""
-    import secrets as _secrets
-    from datetime import timedelta as _td
-    from django.utils import timezone as _tz
-    now = _tz.now()
-    if report.share_token and report.share_expires_at and report.share_expires_at > now + _td(days=7):
-        return report.share_token  # 剩余有效期充足，直接复用
-    if not report.share_token:
-        report.share_token = _secrets.token_urlsafe(18)
-    report.share_expires_at = now + _td(days=days)
-    report.save(update_fields=['share_token', 'share_expires_at'])
-    return report.share_token
 
 
 def send_notifications(task, report):

@@ -48,7 +48,7 @@
 
     <el-dialog v-model="dlg.visible" :title="dlg.id ? '编辑项目' : '新建项目'" width="480px" destroy-on-close>
       <el-form :model="form" label-width="86px">
-        <el-form-item label="项目编码" required><el-input v-model="form.code" placeholder="如 SHOP-2026，2-32 位字母数字下划线" /></el-form-item>
+        <el-form-item label="项目编码" required><el-input v-model="form.code" placeholder="2-32 位字母数字下划线" /></el-form-item>
         <el-form-item label="项目名称" required><el-input v-model="form.name" /></el-form-item>
         <el-form-item label="项目描述"><el-input v-model="form.description" type="textarea" :rows="3" /></el-form-item>
       </el-form>
@@ -110,7 +110,6 @@
               </template>
             </el-table-column>
           </el-table>
-          <div class="muted" style="margin-top:8px;font-size:12px">统计范围：该项目最近 {{ ov.data.tasks.length }} 个任务（含未完成）；导出的报告集为离线 HTML 文档集，总报告可点击跳转各任务子报告。</div>
         </template>
       </div>
     </el-drawer>
