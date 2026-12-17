@@ -1,0 +1,218 @@
+/* ==========================================================================
+   全局设计变量与基础样式
+   ========================================================================== */
+:root {
+  /* 品牌色 */
+  --brand-50: #eef4ff;
+  --brand-100: #dbe7ff;
+  --brand-200: #bfd4ff;
+  --brand-500: #2563eb;
+  --brand-600: #1d4ed8;
+  --brand-700: #1a43b8;
+  /* 中性色 */
+  --ink-900: #0f172a;
+  --ink-800: #1e293b;
+  --ink-700: #334155;
+  --ink-600: #475569;
+  --ink-500: #64748b;
+  --ink-400: #94a3b8;
+  --line: #e6ebf3;
+  --line-soft: #eef2f7;
+  --bg: #f4f6fb;
+  /* 圆角与阴影 */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, .04), 0 1px 3px rgba(15, 23, 42, .03);
+  --shadow-md: 0 2px 4px rgba(15, 23, 42, .03), 0 12px 28px -14px rgba(15, 23, 42, .16);
+
+  /* Element Plus 主题变量覆盖 */
+  --el-color-primary: #2563eb;
+  --el-color-primary-light-3: #6692f1;
+  --el-color-primary-light-5: #92b1f5;
+  --el-color-primary-light-7: #bed0f9;
+  --el-color-primary-light-8: #d3e0fb;
+  --el-color-primary-light-9: #e9effd;
+  --el-color-primary-dark-2: #1e4fbc;
+  --el-color-success: #16a34a;
+  --el-color-warning: #d97706;
+  --el-color-danger: #dc2626;
+  --el-color-error: #dc2626;
+  --el-color-info: #64748b;
+  --el-text-color-primary: #1e293b;
+  --el-text-color-regular: #475569;
+  --el-text-color-secondary: #64748b;
+  --el-border-color: #dbe2ec;
+  --el-border-color-light: #e6ebf3;
+  --el-border-color-lighter: #eef2f7;
+  --el-fill-color-light: #f6f8fc;
+  --el-fill-color-lighter: #fafbfd;
+  --el-bg-color-page: #f4f6fb;
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-font-family: "Inter", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+}
+
+html, body, #app { height: 100%; margin: 0; }
+* { box-sizing: border-box; }
+body {
+  font-family: var(--el-font-family);
+  color: var(--ink-800);
+  background: var(--bg);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #c9d3e0; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: #aab7c9; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ==========================================================================
+   页面通用布局
+   ========================================================================== */
+.page { padding: 20px 24px 28px; max-width: 1720px; margin: 0 auto; }
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; min-height: 32px; }
+.page-head h2 {
+  margin: 0; font-size: 20px; font-weight: 600; color: var(--ink-900); letter-spacing: .2px;
+  display: inline-flex; align-items: center; gap: 10px;
+}
+.page-head h2::before {
+  content: ''; width: 4px; height: 18px; border-radius: 4px;
+  background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+}
+.page-card {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px 20px; box-shadow: var(--shadow-sm);
+}
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.toolbar .spacer { flex: 1; }
+.pager { margin-top: 14px; display: flex; justify-content: flex-end; }
+.muted { color: var(--ink-400); font-size: 12px; }
+.mono { font-family: Consolas, Monaco, "JetBrains Mono", monospace; font-size: 12px; }
+.section-title {
+  font-weight: 600; font-size: 15px; color: var(--ink-800);
+  margin: 18px 0 10px; display: flex; align-items: center; gap: 8px;
+}
+.section-title::before { content: ''; width: 3px; height: 14px; border-radius: 3px; background: var(--brand-500); }
+.empty-tip { color: var(--ink-400); padding: 36px 20px; text-align: center; font-size: 13px; }
+
+.code-block {
+  background: #0f172a; color: #d7e0ea; padding: 16px 18px; border-radius: 10px;
+  font-family: Consolas, Monaco, "JetBrains Mono", monospace; font-size: 12.5px; line-height: 1.65;
+  white-space: pre; overflow: auto; max-height: 60vh; margin: 0;
+}
+.link { color: var(--brand-500); cursor: pointer; font-weight: 500; transition: color .15s; }
+.link:hover { color: var(--brand-700); text-decoration: underline; text-underline-offset: 2px; }
+.danger { color: #dc2626; }
+.tag-soft { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #eef2f7; color: #46607a; }
+
+/* ==========================================================================
+   统计卡片
+   ========================================================================== */
+.cards-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 14px; }
+.stat-card {
+  position: relative; display: flex; align-items: center; gap: 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 15px 16px; box-shadow: var(--shadow-sm);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.stat-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); border-color: var(--brand-200); }
+.stat-card .num { font-size: 25px; font-weight: 700; color: var(--ink-900); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stat-card .label { color: var(--ink-500); font-size: 12.5px; margin-top: 3px; white-space: nowrap; }
+.stat-card .num.primary { color: var(--brand-500); }
+.stat-card .num.green { color: #16a34a; }
+.stat-card .num.red { color: #dc2626; }
+.stat-card .num.orange { color: #d97706; }
+.stat-icon {
+  flex: none; width: 40px; height: 40px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 19px;
+  background: var(--brand-50); color: var(--brand-500);
+}
+.stat-icon.green { background: #eafaf0; color: #16a34a; }
+.stat-icon.orange { background: #fff5e6; color: #d97706; }
+.stat-icon.red { background: #fef0f0; color: #dc2626; }
+.stat-icon.purple { background: #f3efff; color: #7c5cf0; }
+.stat-icon.cyan { background: #e8f7fb; color: #0891b2; }
+
+/* ==========================================================================
+   Element Plus 组件微调
+   ========================================================================== */
+.el-button { font-weight: 500; }
+.el-button--primary { box-shadow: 0 1px 2px rgba(37, 99, 235, .22); }
+.el-button--large { border-radius: 10px; }
+.el-input__wrapper, .el-select__wrapper, .el-textarea__inner { border-radius: 8px; }
+.el-tag { border-radius: 6px; font-weight: 500; }
+.el-alert { border-radius: 10px; }
+.el-alert--error.is-light { border: 1px solid #fbd5d5; }
+
+/* 表格 */
+.el-table {
+  --el-table-border-color: var(--line-soft);
+  --el-table-header-bg-color: #f7f9fc;
+  --el-table-header-text-color: #475569;
+  --el-table-row-hover-bg-color: #f5f8ff;
+  border-radius: 10px;
+}
+.el-table th.el-table__cell { background: #f7f9fc !important; font-weight: 600; font-size: 12.5px; color: #475569; }
+.el-table td.el-table__cell, .el-table th.el-table__cell { padding: 9px 0; }
+.el-table .cell { line-height: 21px; }
+/* 表格全部左对齐（表头与数据一致） */
+.el-table th.el-table__cell > .cell,
+.el-table td.el-table__cell > .cell { text-align: left; }
+.el-table .el-table-column--selection > .cell { display: flex; justify-content: center; }
+/* 日期范围选择器固定窄宽，避免被 flex 容器撑开 */
+.el-date-editor.el-range-editor { width: 240px !important; flex: 0 0 auto; }
+.el-table--small { font-size: 13px; }
+.el-table__inner-wrapper::before { background-color: var(--line-soft); }
+.el-table__body tr:last-child td.el-table__cell { border-bottom: none; }
+.el-table .el-table-fixed-column--right { background: #fff; }
+.el-table__body tr:hover > td.el-table-fixed-column--right { background: #f5f8ff !important; }
+
+/* 标签页 */
+.el-tabs__header { margin-bottom: 16px; }
+.el-tabs__nav-wrap::after { height: 1px; background-color: var(--line-soft); }
+.el-tabs__item { font-size: 14px; font-weight: 500; color: var(--ink-500); height: 42px; }
+.el-tabs__item.is-active { color: var(--brand-500); font-weight: 600; }
+.el-tabs__item:hover { color: var(--brand-500); }
+.el-tabs__active-bar { height: 3px; border-radius: 3px; background: var(--brand-500); }
+
+/* 弹窗与抽屉 */
+.el-dialog { border-radius: 14px; overflow: hidden; padding: 0; box-shadow: 0 24px 64px -16px rgba(15, 23, 42, .28); }
+.el-dialog__header { padding: 18px 22px 14px; margin-right: 0; border-bottom: 1px solid var(--line-soft); }
+.el-dialog__title { font-size: 16px; font-weight: 600; color: var(--ink-900); }
+.el-dialog__headerbtn { top: 4px; right: 6px; }
+.el-dialog__body { padding: 18px 22px 6px; }
+.el-dialog__footer { padding: 12px 22px 18px; border-top: 1px solid var(--line-soft); }
+.el-drawer__header { margin-bottom: 0; padding: 18px 22px 14px; border-bottom: 1px solid var(--line-soft); color: var(--ink-900); font-weight: 600; font-size: 16px; }
+.el-drawer__body { padding: 18px 22px; }
+.el-message-box { border-radius: 14px; padding: 18px 20px; }
+.el-message { border-radius: 10px; }
+
+/* 描述列表 */
+.el-descriptions__label.el-descriptions__cell.is-bordered-label { background: #f7f9fc !important; color: var(--ink-600); font-weight: 500; }
+.el-descriptions__body .el-descriptions__table.is-bordered .el-descriptions__cell { border-color: var(--line-soft); }
+
+/* 分页 */
+.el-pagination.is-background .el-pager li, .el-pagination.is-background .btn-prev, .el-pagination.is-background .btn-next { border-radius: 6px; }
+.el-pagination.is-background .el-pager li.is-active { background: var(--brand-500); }
+
+/* 折叠面板 */
+.el-collapse { border: none; }
+.el-collapse-item { margin-bottom: 8px; border: 1px solid var(--line-soft); border-radius: 10px; overflow: hidden; }
+.el-collapse-item__header { padding-left: 14px; font-weight: 500; border-bottom: none; }
+.el-collapse-item__wrap { border-bottom: none; }
+.el-collapse-item__content { padding: 4px 14px 14px; }
+
+/* 拖拽上传 */
+.el-upload-dragger { border-radius: 10px; }
+
+/* 其他小工具类 */
+.step-log { font-size: 12px; color: #555; white-space: pre-wrap; word-break: break-all; }
+.step-log:empty::before { content: '-'; color: #c0c8d4; }
+
+@media (max-width: 900px) {
+  .page { padding: 14px 14px 22px; }
+}
