@@ -49,7 +49,7 @@ cd backend
 "%PY%" manage.py migrate >nul 2>nul
 if errorlevel 1 (
     echo [2/3] 数据库尚未就绪，开始初始化（需要 MySQL root 权限）
-    set /p ROOTPWD=请输入 MySQL root 密码: 
+    set /p ROOTPWD=请输入 MySQL root 密码:
     if "!ROOTPWD!"=="" (
         echo [错误] 密码不能为空。
         pause & exit /b 1
@@ -58,7 +58,7 @@ if errorlevel 1 (
     where mysql >nul 2>nul
     if errorlevel 1 (
         echo PATH 中未找到 mysql 命令。
-        set /p MYSQLBIN=请输入 mysql.exe 所在目录（如 C:/Program Files\MySQL\MySQL Server 8.0\bin，直接回车退出）: 
+        set /p MYSQLBIN=请输入 mysql.exe 所在目录（如 C:\Program Files\MySQL\MySQL Server 8.0\bin，直接回车退出）:
         if "!MYSQLBIN!"=="" ( echo 已取消。 & pause & exit /b 1 )
         set "MYSQL=!MYSQLBIN!\mysql"
     )
@@ -91,12 +91,25 @@ cd ..
 echo [2/3] 数据库就绪（默认管理员 admin / 88888888）
 echo.
 
-rem ================= 3) 启动服务 =================
-echo [3/3] 启动服务：Web http://127.0.0.1:8000（本窗口前台）+ 执行引擎（后台，日志 logs\worker.log）
-start "" /b "%PY%" manage.py run_worker --concurrency 2 > logs\worker.log 2>&1
+rem ================= 3) 启动服务（独立后台进程，与控制台分离） =================
+echo [3/3] 启动服务 ...
+powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -FilePath '%PY%' -ArgumentList 'manage.py','run_worker','--concurrency','2' -WorkingDirectory '%CD%\backend' -RedirectStandardOutput '%CD%\logs\worker.log' -RedirectStandardError '%CD%\logs\worker.err.log'" >nul 2>&1
 timeout /t 2 /nobreak >nul
-"%PY%" manage.py runserver 127.0.0.1:8000 --noreload
+powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -FilePath '%PY%' -ArgumentList 'manage.py','runserver','127.0.0.1:8000','--noreload' -WorkingDirectory '%CD%\backend' -RedirectStandardOutput '%CD%\logs\web.log' -RedirectStandardError '%CD%\logs\web.err.log'" >nul 2>&1
+timeout /t 2 /nobreak >nul
+start "" http://127.0.0.1:8000/
 
-rem Ctrl+C 退出后兜底清理残留的浏览器驱动进程
+echo.
+echo 服务已启动：Web  http://127.0.0.1:8000     日志 logs\web.log
+echo            执行引擎（后台）               日志 logs\worker.log
+echo.
+echo 停止方法：在本窗口按任意键，或双击 stop.bat（请勿使用 Ctrl+C）
+echo.
+echo 按任意键停止服务并关闭窗口 ...
+pause >nul
+echo 正在停止服务 ...
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { $_.CommandLine -match 'manage\.py' } | ForEach-Object { taskkill /F /T /PID $_.ProcessId 2>nul }" >nul 2>&1
 taskkill /F /IM msedgedriver.exe >nul 2>&1
 taskkill /F /IM chromedriver.exe >nul 2>&1
+echo 已停止。
+timeout /t 2 /nobreak >nul
