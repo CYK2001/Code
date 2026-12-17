@@ -723,8 +723,9 @@ class PomPageViewSet(ProjectRoleGuardMixin, BaseModelViewSetMixin, viewsets.Mode
         if not env:
             raise BusinessError('请先为项目配置测试环境')
         element_ids = request.data.get('element_ids') or None
-        from apps.tasks.probe import probe_page_elements
-        results = probe_page_elements(page, env, element_ids)
+        from apps.tasks.probe import parse_cookie_str, probe_page_elements
+        cookies = parse_cookie_str(request.data.get('cookies'))
+        results = probe_page_elements(page, env, element_ids, cookies)
         log_operation(request, self.audit_module, '元素在线探测', f'{page.class_name}',
                       f'环境 {env.name}，共 {len(results)} 个元素')
         return Response({'env': env.name, 'results': results})

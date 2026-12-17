@@ -223,8 +223,16 @@
     </el-dialog>
 
     <!-- 探测结果 -->
-    <el-dialog v-model="probeDlg.visible" title="元素在线探测结果" width="760px">
-      <p class="muted" style="margin-top:0">探测环境：{{ probeDlg.env }}（当前页面路由 {{ drawer.page?.route }}）</p>
+    <el-dialog v-model="probeDlg.visible" title="元素在线探测" width="760px" destroy-on-close>
+      <el-form label-width="90px" @submit.prevent>
+        <el-form-item label="登录Cookie">
+          <el-input v-model="probeDlg.cookies" placeholder="name=value; name2=value2" clearable />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="probeDlg.loading" @click="runProbe">开始探测</el-button>
+          <span v-if="probeDlg.env" class="muted" style="margin-left:12px">探测环境：{{ probeDlg.env }}（路由 {{ drawer.page?.route }}）</span>
+        </el-form-item>
+      </el-form>
       <el-table border :data="probeDlg.results" size="small" v-loading="probeDlg.loading">
         <el-table-column prop="name" label="元素" width="120" />
         <el-table-column label="定位" min-width="190">
@@ -280,7 +288,7 @@ const actForm = reactive({ name: '', description: '', steps: [] })
 const cmp = reactive({ a: null, b: null, result: null })
 const verDlg = reactive({ visible: false, version: null, snapshot: '' })
 const codeDlg = reactive({ visible: false, filename: '', code: '' })
-const probeDlg = reactive({ visible: false, loading: false, env: '', results: [] })
+const probeDlg = reactive({ visible: false, loading: false, env: '', cookies: '', results: [] })
 
 function fmt(t) { return t ? String(t).replace('T', ' ').slice(0, 16) : '' }
 function errText(e) { return e && e.message ? e.message : '' }
@@ -452,15 +460,20 @@ async function compareVersions() {
 }
 
 // ---- 探测 / 代码 ----
-async function probeAll() {
+function probeAll() {
   probeDlg.visible = true
+  probeDlg.cookies = ''
+  probeDlg.env = ''
+  probeDlg.results = []
+}
+async function runProbe() {
   probeDlg.loading = true
   probeDlg.results = []
   try {
-    const data = await api.post(`/pages/${drawer.page.id}/probe/`, {})
+    const data = await api.post(`/pages/${drawer.page.id}/probe/`, { cookies: probeDlg.cookies })
     probeDlg.env = data.env
     probeDlg.results = data.results
-  } catch (e) { probeDlg.visible = false } finally { probeDlg.loading = false }
+  } catch (e) { /* ignore */ } finally { probeDlg.loading = false }
 }
 async function showCode() {
   try {

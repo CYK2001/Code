@@ -84,7 +84,8 @@ class EnvironmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Environment
         fields = ['id', 'project', 'name', 'base_url', 'browser', 'headless', 'timeout',
-                  'username', 'has_password', 'password_masked', 'description', 'is_default', 'created_at']
+                  'username', 'has_password', 'password_masked',
+                  'description', 'is_default', 'created_at']
         read_only_fields = ['id', 'project', 'created_at']
 
     def get_has_password(self, obj):

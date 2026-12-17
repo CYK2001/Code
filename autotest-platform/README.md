@@ -80,8 +80,8 @@ python manage.py run_worker --concurrency 2      # 进程 2：执行引擎 Worke
 
 ```bash
 cd frontend
-npm install
-npm run build                    # 输出到 ../backend/static/frontend
+pnpm install
+pnpm run build                   # 输出到 ../backend/static/frontend
 ```
 
 ---
@@ -90,7 +90,7 @@ npm run build                    # 输出到 ../backend/static/frontend
 
 1. **项目管理**：新建项目，添加项目成员并分配角色（项目管理员 / 测试工程师 / 只读访客；项目管理员唯一，可转交）。
 2. **测试环境**：配置被测系统地址、浏览器与无头模式等。
-3. **页面对象**：按 POM 定义页面、元素定位与页面动作，支持在线探测、版本快照与代码导出。
+3. **页面对象**：按 POM 定义页面、元素定位与页面动作，支持在线探测（可携带登录 Cookie）、版本快照与代码导出。
 4. **测试用例**：可视化编排步骤，按页面树形分组，支持导入导出与单用例调试运行。
 5. **套件与计划**：套件组装用例；测试计划支持手动执行、Cron 定时、失败重试与邮件通知（通知人从项目成员中选择）。
 6. **任务与报告**：执行自动截图；完成后生成自包含 HTML 报告，邮件通知随附报告附件，报告可免登录分享（30 天链接）。
