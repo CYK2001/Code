@@ -79,7 +79,7 @@
         </el-descriptions>
 
         <div class="section-title">用例执行明细</div>
-        <div v-if="!detail.case_results || !detail.case_results.length" class="empty-tip">暂无用例结果（任务可能尚未开始执行）</div>
+        <div v-if="!detail.case_results || !detail.case_results.length" class="empty-tip">暂无用例结果</div>
         <el-collapse v-model="activeNames">
           <el-collapse-item v-for="cr in detail.case_results" :key="cr.id" :name="cr.id">
             <template #title>

@@ -3,7 +3,7 @@
     <el-card shadow="never">
       <template #header>
         <div style="display:flex;align-items:center;justify-content:space-between">
-          <span style="font-weight:600">邮件发送设置（SMTP）</span>
+          <span style="font-weight:600">邮件发送设置</span>
           <el-button size="small" @click="load">刷新</el-button>
         </div>
       </template>

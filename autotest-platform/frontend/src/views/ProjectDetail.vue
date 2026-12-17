@@ -73,7 +73,7 @@
         <div class="overview-grid">
           <div>
             <div class="section-title" style="margin-top:0">项目描述</div>
-            <p class="desc">{{ project.description || '（暂无描述）' }}</p>
+            <p class="desc">{{ project.description || '暂无描述' }}</p>
           </div>
           <div class="flow-card">
             <div class="flow-title">推荐流程</div>
@@ -129,7 +129,7 @@ const project = ref({})
 const stats = reactive({ members: 0, environments: 0, pages: 0, cases: 0, suites: 0, plans: 0, tasks: 0, reports: 0 })
 
 function fmt(t) { return t ? String(t).replace('T', ' ').slice(0, 16) : '' }
-function roleLabel(r) { return { admin: '系统管理员（全部数据）', manager: '项目管理员', tester: '测试工程师', guest: '只读访客' }[r] || r || '-' }
+function roleLabel(r) { return { admin: '系统管理员', manager: '项目管理员', tester: '测试工程师', guest: '只读访客' }[r] || r || '-' }
 
 async function loadProject() {
   project.value = await api.get(`/projects/${route.params.id}/`)

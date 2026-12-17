@@ -15,7 +15,7 @@ http.interceptors.response.use(
     const body = res.data
     if (body && typeof body === 'object' && 'code' in body) {
       if (body.code === 0) return body.data
-      const msg = body.message || `操作失败（错误码 ${body.code}）`
+      const msg = body.message || '操作失败'
       if (!res.config.silent) ElMessage.error(msg)
       return Promise.reject(new Error(msg))
     }

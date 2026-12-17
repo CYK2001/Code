@@ -132,7 +132,7 @@
               </el-select>
               <el-input v-if="assertNeedsValue(st.assertType)" v-model="st.assertValue" size="small" placeholder="预期值" style="width: 150px" />
             </template>
-            <el-input v-model="st.description" size="small" class="step-desc" placeholder="步骤描述（可选）" />
+            <el-input v-model="st.description" size="small" class="step-desc" placeholder="步骤描述" />
           </div>
           <div class="step-tools">
             <el-tooltip content="上移" placement="top"><el-button size="small" text :disabled="idx === 0" @click="moveStep(idx, -1)"><el-icon><ArrowUp /></el-icon></el-button></el-tooltip>

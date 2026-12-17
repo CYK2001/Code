@@ -83,7 +83,7 @@
       </div>
 
       <div class="page-card" style="margin-bottom:14px">
-        <div class="section-title" style="margin-top:0">三、用例步骤明细（含截图）</div>
+        <div class="section-title" style="margin-top:0">三、用例步骤明细</div>
         <div v-if="!stepCases.length" class="empty-tip">本次执行的步骤无明细</div>
         <div v-for="cs in stepCases" :key="cs.case_id" class="case-steps">
           <div class="case-steps-title">
