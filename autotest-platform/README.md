@@ -17,7 +17,8 @@ autotest-platform/
 │   ├── .env                     运行配置
 │   └── manage.py
 ├── frontend/                    Vue 3 + Vite 源码
-├── start.bat / start.sh / stop.bat   启动脚本
+├── deploy.bat                    部署启动一体脚本（Windows，首次部署/日常启动均用它）
+├── start.sh / stop.bat           Linux 启动 / Windows 停止脚本
 └── requirements.txt
 ```
 
@@ -39,7 +40,7 @@ autotest-platform/
 ### 1. 安装依赖
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 ```
 
 ### 2. 初始化 MySQL
@@ -64,7 +65,7 @@ python manage.py init_data       # 写入权限点、内置角色与默认管理
 
 ### 4. 启动服务
 
-**一键启动（推荐）**：Windows 双击 `start.bat`（Git Bash / Linux 执行 `./start.sh`，`-d` 后台运行）。脚本自动检测环境、可交互创建虚拟环境，并自动打开浏览器。
+**一键部署+启动（推荐）**：Windows 双击 `deploy.bat`。首次运行自动完成装依赖（清华镜像）→ 建库建用户（提示输入 MySQL root 密码，已存在则跳过）→ 迁移 → 初始化数据 → 启动；日常运行自动跳过已完成步骤直接启动。Linux 用 `./start.sh`（`-d` 后台运行）。
 
 手动方式：
 
