@@ -1,17 +1,14 @@
 @echo off
 setlocal enabledelayedexpansion
-title 自动化测试平台 - 部署启动一体脚本
+title 自动化测试平台
 cd /d "%~dp0"
 if not exist logs mkdir logs
 
 echo ==============================================
-echo   自动化测试平台 一键部署/启动
-echo   运行环境统一使用虚拟环境 .venv（不存在则自动创建）
-echo   依赖安装镜像自动切换：清华 -^> 阿里云 -^> 官方
+echo   自动化测试平台 一键启动
 echo ==============================================
 echo.
 
-rem ================= 1) Python 运行环境（一律虚拟环境） =================
 set "PY=%CD%\.venv\Scripts\python.exe"
 if not exist "%PY%" (
     where python 2>nul | findstr /i /v "WindowsApps" >nul 2>nul
@@ -29,21 +26,20 @@ if not exist "%PY%" (
 
 "%PY%" -c "import django, rest_framework, pymysql, selenium" >nul 2>nul
 if errorlevel 1 (
-    echo [1/3] 正在安装依赖（虚拟环境 .venv，镜像自动降级）...
+    echo [1/3] 正在安装依赖 ...
     call :install_deps
     if errorlevel 1 (
         echo [错误] 依赖安装失败：请检查本机网络/代理后重新运行本脚本。
         pause & exit /b 1
     )
 )
-echo [1/3] 运行环境就绪（虚拟环境 .venv）: %PY%
+echo [1/3] 运行环境就绪: %PY%
 echo.
 
-rem ================= 2) 数据库：迁移（失败则建库重试） =================
 cd backend
 "%PY%" manage.py migrate >nul 2>nul
 if errorlevel 1 (
-    echo [2/3] 数据库尚未就绪，开始初始化（需要 MySQL root 权限）
+    echo [2/3] 数据库尚未就绪，开始初始化
     set /p ROOTPWD=请输入 MySQL root 密码:
     if "!ROOTPWD!"=="" (
         echo [错误] 密码不能为空。
@@ -53,7 +49,7 @@ if errorlevel 1 (
     where mysql >nul 2>nul
     if errorlevel 1 (
         echo PATH 中未找到 mysql 命令。
-        set /p MYSQLBIN=请输入 mysql.exe 所在目录（如 C:\Program Files\MySQL\MySQL Server 8.0\bin，直接回车退出）:
+        set /p MYSQLBIN=请输入 mysql.exe 所在目录，直接回车退出:
         if "!MYSQLBIN!"=="" ( echo 已取消。 & pause & exit /b 1 )
         set "MYSQL=!MYSQLBIN!\mysql"
     )
@@ -83,10 +79,9 @@ if errorlevel 1 (
     pause & exit /b 1
 )
 cd ..
-echo [2/3] 数据库就绪（默认管理员 admin / 88888888）
+echo [2/3] 数据库就绪，默认管理员 admin / 88888888
 echo.
 
-rem ================= 3) 启动服务（独立后台进程，与控制台分离） =================
 echo [3/3] 启动服务 ...
 powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -FilePath '%PY%' -ArgumentList 'manage.py','run_worker','--concurrency','2' -WorkingDirectory '%CD%\backend' -RedirectStandardOutput '%CD%\logs\worker.log' -RedirectStandardError '%CD%\logs\worker.err.log'" >nul 2>&1
 timeout /t 2 /nobreak >nul
@@ -96,9 +91,9 @@ start "" http://127.0.0.1:8000/
 
 echo.
 echo 服务已启动：Web  http://127.0.0.1:8000     日志 logs\web.log
-echo            执行引擎（后台）               日志 logs\worker.log
+echo            执行引擎                        日志 logs\worker.log
 echo.
-echo 停止方法：在本窗口按任意键，或双击 stop.bat（请勿使用 Ctrl+C）
+echo 停止方法：在本窗口按任意键，或双击 stop.bat，请勿使用 Ctrl+C
 echo.
 echo 按任意键停止服务并关闭窗口 ...
 pause >nul
@@ -110,20 +105,18 @@ echo 已停止。
 timeout /t 2 /nobreak >nul
 exit /b 0
 
-rem ================= 子过程：依赖安装（镜像降级链） =================
 :install_deps
-call :try_pip "https://pypi.tuna.tsinghua.edu.cn/simple" "pypi.tuna.tsinghua.edu.cn" "清华镜像"
-if not errorlevel 1 exit /b 0
-echo       清华镜像失败，切换阿里云镜像 ...
 call :try_pip "https://mirrors.aliyun.com/pypi/simple/" "mirrors.aliyun.com" "阿里云镜像"
 if not errorlevel 1 exit /b 0
-echo       阿里云镜像失败，切换官方源 ...
+echo       阿里云镜像失败，切换清华镜像 ...
+call :try_pip "https://pypi.tuna.tsinghua.edu.cn/simple" "pypi.tuna.tsinghua.edu.cn" "清华镜像"
+if not errorlevel 1 exit /b 0
+echo       清华镜像失败，切换官方源 ...
 call :try_pip "" "" "官方源"
 exit /b %ERRORLEVEL%
 
 :try_pip
-rem %1=索引地址(空=官方) %2=可信主机 %3=名称
-if not "%~3"=="" echo       尝试 %~3 ...
+echo       尝试 %~3 ...
 if "%~1"=="" (
     "%PY%" -m pip install -r requirements.txt
 ) else (
