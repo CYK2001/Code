@@ -283,6 +283,18 @@ def step_pyinstaller():
            '--collect-all', 'selenium', '--collect-all', 'openpyxl',
            '--collect-all', 'whitenoise', '--collect-all', 'pymysql',
            '--collect-all', 'cryptography',
+           # 业务代码已 Cython 化，PyInstaller 静态扫描不到其中的懒加载 import，需显式声明
+           '--hidden-import', 'email.mime.application',
+           '--hidden-import', 'email.mime.text',
+           '--hidden-import', 'email.mime.multipart',
+           '--hidden-import', 'email.mime.base',
+           '--hidden-import', 'email.mime.audio',
+           '--hidden-import', 'email.utils',
+           '--hidden-import', 'email.header',
+           '--hidden-import', 'smtplib',
+           '--hidden-import', 'zipfile',
+           '--hidden-import', 'glob',
+           '--hidden-import', 'urllib.parse',
            str(STAGE / 'launcher.py')]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0 or not (STAGE / 'dist' / 'autotest-backend.exe').exists():
