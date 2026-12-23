@@ -85,6 +85,26 @@ pnpm install
 pnpm run build                   # 输出到 ../backend/static/frontend
 ```
 
+### 6. Nuitka 打包为可执行文件
+
+无需 Python 环境的部署方式，前后端产物（含前端静态资源）打进单个可执行文件：
+
+| 平台 | 构建命令 | 产物 |
+| --- | --- | --- |
+| Windows | 双击 `build_exe.bat` | `backend/build/autotest-backend.exe` |
+| Linux | `sh build_nuitka.sh`，需先 `sudo apt install gcc python3-dev` | `backend/build/autotest-backend` |
+
+部署：将可执行文件与一份 `.env` 放在同一目录，依次执行：
+
+```bash
+./autotest-backend migrate
+./autotest-backend init_data
+./autotest-backend runserver 0.0.0.0:8000   # 进程 1：Web 服务
+./autotest-backend run_worker --concurrency 2   # 进程 2：执行引擎 Worker
+```
+
+`media/`、`logs/` 自动生成在可执行文件旁边，`.env` 从同目录读取。Windows 下双击 exe 等价于 `runserver`（自动附加 `--noreload`）。
+
 ---
 
 ## 四、使用流程
