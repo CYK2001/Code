@@ -40,10 +40,28 @@ def log(msg):
 
 
 # ---------------------------------------------------------------- 步骤 0：准备暂存目录
+RUNTIME_NAMES = ('.env', 'media', 'logs')
+
+
 def step_prepare():
+    runtime_bak = ROOT / 'build_stage_runtime_bak'
     if STAGE.exists():
+        # 运行时数据（.env/media/logs）先搬出去，防止被整体清空误删
+        if runtime_bak.exists():
+            shutil.rmtree(runtime_bak, ignore_errors=True)
+        runtime_bak.mkdir()
+        for name in RUNTIME_NAMES:
+            p = STAGE / name
+            if p.exists():
+                shutil.move(str(p), str(runtime_bak / name))
         subprocess.run(['cmd', '/c', 'rmdir', '/s', '/q', str(STAGE)], check=False)
         shutil.rmtree(STAGE, ignore_errors=True)
+    STAGE.mkdir(exist_ok=True)
+    for name in RUNTIME_NAMES:
+        p = runtime_bak / name
+        if p.exists():
+            shutil.move(str(p), str(STAGE / name))
+    shutil.rmtree(runtime_bak, ignore_errors=True)
     FROZEN.mkdir(parents=True)
     for pkg in ('config', 'apps'):
         shutil.copytree(
@@ -295,7 +313,7 @@ def step_pyinstaller():
            '--collect-all', 'django', '--collect-all', 'rest_framework',
            '--collect-all', 'selenium', '--collect-all', 'openpyxl',
            '--collect-all', 'whitenoise', '--collect-all', 'pymysql',
-           '--collect-all', 'cryptography',
+           '--collect-all', 'cryptography', '--collect-all', 'docx',
            # 业务代码已 Cython 化，PyInstaller 静态扫描不到其中的懒加载 import，需显式声明
            '--hidden-import', 'email.mime.application',
            '--hidden-import', 'email.mime.text',
