@@ -153,6 +153,7 @@ def create_driver(env_cfg):
                 logger.warning('驱动启动失败（%s）：%s', name, exc)
                 time.sleep(1.5 + i * 1.5)
         raise last_exc
+    driver = Driver(options=options)
     driver.set_page_load_timeout(max(30, wait_timeout * 3))
     driver.implicitly_wait(0)
     return driver

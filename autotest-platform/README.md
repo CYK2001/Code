@@ -87,6 +87,32 @@ pnpm run build                   # 输出到 ../backend/static/frontend
 
 ---
 
+## 三点五、可执行文件打包（混淆 → 加密 → PyInstaller）
+
+构建产物为单文件 exe，业务代码先经 Cython 编译为机器码（混淆），整包（代码 + 前端静态资源）再用 AES-256-GCM 加密，最后由 PyInstaller 打包。
+
+| 平台 | 构建命令 | 产物 |
+| --- | --- | --- |
+| Windows | 双击 `build_package.bat`（或 `python build_package.py`） | `build_stage/dist/autotest-backend.exe` |
+| Linux | `python3 build_package.py`（需 gcc 与 pip 包 cython/pyinstaller/ziglang） | `build_stage/dist/autotest-backend` |
+
+构建约 3-5 分钟。产物运行方式：
+
+```bash
+./autotest-backend migrate
+./autotest-backend init_data
+./autotest-backend runserver 0.0.0.0:8000      # 进程 1：Web 服务
+./autotest-backend run_worker --concurrency 2  # 进程 2：执行引擎 Worker
+```
+
+说明：
+- `media/`、`logs/` 自动生成在可执行文件旁边；`.env` 从可执行文件同目录读取。
+- Windows 下双击 exe 等价于 `runserver`（自动附加 `--noreload`）。
+- 迁移文件与各包 `__init__.py` 保持明文（自动生成/空文件，无业务逻辑），其余业务代码全部为机器码，且随载荷整体加密。
+- 每次构建生成独立的随机 AES 密钥并编译进密钥模块（keymod.pyd），载荷需先解密才能还原代码与静态资源。
+
+---
+
 ## 四、使用流程
 
 1. **项目管理**：新建项目，添加项目成员并分配角色。
