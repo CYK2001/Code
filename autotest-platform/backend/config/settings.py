@@ -92,7 +92,7 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'static_collected'
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT') or (BASE_DIR / 'media'))
+MEDIA_ROOT = BASE_DIR / 'media'
 
 WHITENOISE_USE_FINDERS = True
 WHITENOISE_AUTOREFRESH = True
@@ -143,7 +143,6 @@ REST_FRAMEWORK = {
 DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 
-LOG_FILE = Path(os.environ.get('LOG_FILE') or (BASE_DIR / 'logs' / 'platform.log'))
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -152,7 +151,7 @@ LOGGING = {
         'console': {'class': 'logging.StreamHandler', 'formatter': 'std'},
         'file': {
             'class': 'logging.handlers.RotatingFileHandler',
-            'filename': str(LOG_FILE),
+            'filename': str(BASE_DIR / 'logs' / 'platform.log'),
             'maxBytes': 5 * 1024 * 1024,
             'backupCount': 5,
             'encoding': 'utf-8',
@@ -161,4 +160,4 @@ LOGGING = {
     },
     'root': {'handlers': ['console', 'file'], 'level': 'INFO'},
 }
-LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+(BASE_DIR / 'logs').mkdir(exist_ok=True)
