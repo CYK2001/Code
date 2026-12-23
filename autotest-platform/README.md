@@ -93,10 +93,10 @@ pnpm run build                   # 输出到 ../backend/static/frontend
 
 | 平台 | 构建命令 | 产物 |
 | --- | --- | --- |
-| Windows | 双击 `build_package.bat`（或 `python build_package.py`） | `build_stage/dist/autotest-backend.exe` |
-| Linux | `python3 build_package.py`（需 gcc 与 pip 包 cython/pyinstaller/ziglang） | `build_stage/dist/autotest-backend` |
+| Windows | 双击 `build_package.bat`（或 `python build_package.py`） | `build_dist/autotest-backend.exe` |
+| Linux | `python3 build_package.py`（需 gcc 与 pip 包 cython/pyinstaller/ziglang） | `build_dist/autotest-backend` |
 
-构建约 3-5 分钟。产物运行方式：
+构建约 3-5 分钟，完成后自动清理全部中间文件，只保留 `build_dist/` 下的可执行文件。产物运行方式：
 
 ```bash
 ./autotest-backend migrate

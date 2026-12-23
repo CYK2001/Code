@@ -19,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT / 'backend'
 STAGE = ROOT / 'build_stage'
+OUT = ROOT / 'build_dist'
 FROZEN = STAGE / 'frozen_src'
 PYEXE = sys.executable
 
@@ -242,6 +243,18 @@ def step_pyinstaller():
     log(f'PyInstaller 打包完成：autotest-backend.exe {size}MB')
 
 
+def step_collect_and_clean():
+    """exe 收到 build_dist/，其余打包中间文件全部清理。"""
+    exe = STAGE / 'dist' / 'autotest-backend.exe'
+    OUT.mkdir(exist_ok=True)
+    shutil.copy2(exe, OUT / 'autotest-backend.exe')
+    subprocess.run(['cmd', '/c', 'rmdir', '/s', '/q', str(STAGE)], check=False)
+    shutil.rmtree(STAGE, ignore_errors=True)
+    if STAGE.exists():
+        raise SystemExit(f'中间目录清理失败，请手动删除: {STAGE}')
+    log(f'清理完成，最终产物: {OUT / "autotest-backend.exe"}')
+
+
 def main():
     t0 = time.time()
     step_prepare()
@@ -251,6 +264,7 @@ def main():
     step_compile(find_zig())
     step_encrypt()
     step_pyinstaller()
+    step_collect_and_clean()
     log(f'全部完成，总耗时 {(time.time() - t0) / 60:.1f} 分钟')
 
 
