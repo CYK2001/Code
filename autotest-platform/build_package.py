@@ -1,13 +1,12 @@
 """autotest-platform 后端三步打包：Cython 混淆 -> AES 加密 -> PyInstaller。
 
-产物：build_stage/dist/autotest-backend.exe（单文件）
-运行约定：exe 旁放 .env；media/logs 自动生成在 exe 旁；代码与静态资源加密内嵌。
+产物：build_stage/autotest-backend.exe（单文件）
+运行约定：exe 首次运行自动生成 .env；media/logs 自动生成在 exe 旁；代码与静态资源加密内嵌。
 """
 import concurrent.futures
 import hashlib
 import io
 import os
-import secrets
 import shutil
 import subprocess
 import sys
@@ -130,121 +129,7 @@ def _payload_files():
 
 
 # ---------------------------------------------------------------- 步骤 3：AES-256-GCM 加密载荷
-LAUNCHER = '''\
-import hashlib
-import io
-import os
-import shutil
-import sys
-import tarfile
-import tempfile
-import time
-
-
-def _extract():
-    blob = open(os.path.join(sys._MEIPASS, 'payload.enc'), 'rb').read()
-    from keymod import PAYLOAD_KEY
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    raw = AESGCM(PAYLOAD_KEY).decrypt(blob[:12], blob[12:], None)
-    digest = hashlib.sha256(raw).hexdigest()
-    tmp = tempfile.gettempdir()
-    root = os.path.join(tmp, 'atb_frozen_' + digest[:16])
-    marker = os.path.join(root, '.extracted')
-    if not os.path.exists(marker):
-        shutil.rmtree(root, ignore_errors=True)
-        os.makedirs(root, exist_ok=True)
-        with tarfile.open(fileobj=io.BytesIO(raw), mode='r:gz') as t:
-            t.extractall(root)
-        open(marker, 'w').write(digest)
-    return root
-
-
-def _cleanup_old():
-    now = time.time()
-    tmp = tempfile.gettempdir()
-    for name in os.listdir(tmp):
-        if name.startswith('atb_frozen_') and '.' not in name:
-            p = os.path.join(tmp, name)
-            try:
-                if now - os.path.getmtime(p) > 7 * 86400:
-                    shutil.rmtree(p, ignore_errors=True)
-            except OSError:
-                pass
-
-
-def main():
-    home = os.path.dirname(os.path.abspath(sys.executable))
-    os.environ.setdefault('PLATFORM_HOME', home)
-    sys.path.insert(0, _extract())
-    os.environ['DJANGO_SETTINGS_MODULE'] = 'config.settings'
-    args = sys.argv[1:] or ['runserver']
-    if args[0] == 'runserver':
-        if '--noreload' not in args:
-            args.append('--noreload')
-    sys.argv = ['autotest-backend'] + args
-    from django.core.management import execute_from_command_line
-    execute_from_command_line(sys.argv)
-
-
-if __name__ == '__main__':
-    _cleanup_old()
-    main()
-'''
-
-
-def step_encrypt():
-    key = os.urandom(32)
-    (FROZEN / 'keymod.pyx').write_text(
-        'PAYLOAD_KEY = bytes([' + ', '.join(str(b) for b in key) + '])\n', encoding='ascii')
-    r = subprocess.run([PYEXE, '-m', 'cython', '-3', str(FROZEN / 'keymod.pyx')],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        raise SystemExit(f'keymod Cython 失败: {r.stderr[-800:]}')
-    r = subprocess.run(
-        [str(find_zig()), 'cc', '-O2', '-shared', '-o', str(STAGE / 'keymod.pyd'),
-         str(FROZEN / 'keymod.c'), '-I' + str(INCLUDE_DIR),
-         str(LIBS_DIR / ('python%d%d.lib' % sys.version_info[:2]))],
-        capture_output=True, text=True)
-    if r.returncode != 0:
-        raise SystemExit(f'keymod zig 失败: {r.stderr[-800:]}')
-
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode='w:gz') as t:
-        for item in _payload_files():
-            t.add(item, arcname=str(item.relative_to(FROZEN)))
-    payload = buf.getvalue()
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    nonce = os.urandom(12)
-    enc = nonce + AESGCM(key).encrypt(nonce, payload, None)
-    (STAGE / 'payload.enc').write_bytes(enc)
-    (STAGE / 'launcher.py').write_text(LAUNCHER, encoding='utf-8')
-    log(f'AES 加密完成：载荷 {len(payload) // 1024}KB -> 加密后 {len(enc) // 1024}KB')
-
-
-# ---------------------------------------------------------------- 步骤 4：PyInstaller 打包
-def step_pyinstaller():
-    cmd = [PYEXE, '-m', 'PyInstaller', '--onefile', '--noconfirm',
-           '--name', 'autotest-backend',
-           '--distpath', str(STAGE / 'dist'), '--workpath', str(STAGE / 'work'),
-           '--specpath', str(STAGE),
-           '--add-binary', f'{STAGE / "keymod.pyd"};.',
-           '--add-data', f'{STAGE / "payload.enc"};.',
-           '--collect-all', 'django', '--collect-all', 'rest_framework',
-           '--collect-all', 'selenium', '--collect-all', 'openpyxl',
-           '--collect-all', 'whitenoise', '--collect-all', 'pymysql',
-           '--collect-all', 'cryptography',
-           str(STAGE / 'launcher.py')]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0 or not (STAGE / 'dist' / 'autotest-backend.exe').exists():
-        print(r.stdout[-2000:])
-        print(r.stderr[-2000:])
-        raise SystemExit('PyInstaller 打包失败')
-    size = (STAGE / 'dist' / 'autotest-backend.exe').stat().st_size // 1024 // 1024
-    log(f'PyInstaller 打包完成：autotest-backend.exe {size}MB')
-
-
-DEFAULT_ENV = '''\
-# ---- 平台后端运行配置（构建时自动生成，部署时按需修改） ----
+DEFAULT_ENV_TEMPLATE = '''# ---- 平台后端运行配置（首次运行自动生成，部署时按需修改） ----
 DEBUG=False
 SECRET_KEY={secret}
 ALLOWED_HOSTS=*
@@ -281,25 +166,148 @@ DEFAULT_FROM_EMAIL=autotest@localhost
 PUBLIC_BASE_URL=http://127.0.0.1:8000
 '''
 
+LAUNCHER_BODY = '''\
+import hashlib
+import io
+import os
+import shutil
+import sys
+import tarfile
+import tempfile
+import time
+
+
+def _ensure_env(home):
+    """exe 旁没有 .env 时，自动生成一份标准配置（随机 SECRET_KEY）。"""
+    env = os.path.join(home, '.env')
+    if not os.path.exists(env):
+        import secrets
+        with open(env, 'w', encoding='utf-8') as f:
+            f.write(DEFAULT_ENV.format(secret=secrets.token_hex(24)))
+
+
+def _extract():
+    blob = open(os.path.join(sys._MEIPASS, 'payload.enc'), 'rb').read()
+    from keymod import PAYLOAD_KEY
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    raw = AESGCM(PAYLOAD_KEY).decrypt(blob[:12], blob[12:], None)
+    digest = hashlib.sha256(raw).hexdigest()
+    tmp = tempfile.gettempdir()
+    root = os.path.join(tmp, 'atb_frozen_' + digest[:16])
+    marker = os.path.join(root, '.extracted')
+    if not os.path.exists(marker):
+        shutil.rmtree(root, ignore_errors=True)
+        os.makedirs(root, exist_ok=True)
+        with tarfile.open(fileobj=io.BytesIO(raw), mode='r:gz') as t:
+            t.extractall(root)
+        open(marker, 'w').write(digest)
+    return root
+
+
+def _cleanup_old():
+    now = time.time()
+    tmp = tempfile.gettempdir()
+    for name in os.listdir(tmp):
+        if name.startswith('atb_frozen_') and '.' not in name:
+            p = os.path.join(tmp, name)
+            try:
+                if now - os.path.getmtime(p) > 7 * 86400:
+                    shutil.rmtree(p, ignore_errors=True)
+            except OSError:
+                pass
+
+
+def main():
+    home = os.path.dirname(os.path.abspath(sys.executable))
+    _ensure_env(home)
+    os.environ.setdefault('PLATFORM_HOME', home)
+    sys.path.insert(0, _extract())
+    os.environ['DJANGO_SETTINGS_MODULE'] = 'config.settings'
+    args = sys.argv[1:] or ['runserver']
+    if args[0] == 'runserver':
+        if '--noreload' not in args:
+            args.append('--noreload')
+    sys.argv = ['autotest-backend'] + args
+    from django.core.management import execute_from_command_line
+    execute_from_command_line(sys.argv)
+
+
+if __name__ == '__main__':
+    _cleanup_old()
+    main()
+'''
+
+
+def launcher_source():
+    return 'DEFAULT_ENV = ' + repr(DEFAULT_ENV_TEMPLATE) + '\n\n\n' + LAUNCHER_BODY
+
+
+def step_encrypt():
+    key = os.urandom(32)
+    (FROZEN / 'keymod.pyx').write_text(
+        'PAYLOAD_KEY = bytes([' + ', '.join(str(b) for b in key) + '])\n', encoding='ascii')
+    r = subprocess.run([PYEXE, '-m', 'cython', '-3', str(FROZEN / 'keymod.pyx')],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f'keymod Cython 失败: {r.stderr[-800:]}')
+    r = subprocess.run(
+        [str(find_zig()), 'cc', '-O2', '-shared', '-o', str(STAGE / 'keymod.pyd'),
+         str(FROZEN / 'keymod.c'), '-I' + str(INCLUDE_DIR),
+         str(LIBS_DIR / ('python%d%d.lib' % sys.version_info[:2]))],
+        capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f'keymod zig 失败: {r.stderr[-800:]}')
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode='w:gz') as t:
+        for item in _payload_files():
+            t.add(item, arcname=str(item.relative_to(FROZEN)))
+    payload = buf.getvalue()
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    nonce = os.urandom(12)
+    enc = nonce + AESGCM(key).encrypt(nonce, payload, None)
+    (STAGE / 'payload.enc').write_bytes(enc)
+    (STAGE / 'launcher.py').write_text(launcher_source(), encoding='utf-8')
+    log(f'AES 加密完成：载荷 {len(payload) // 1024}KB -> 加密后 {len(enc) // 1024}KB')
+
+
+# ---------------------------------------------------------------- 步骤 4：PyInstaller 打包
+def step_pyinstaller():
+    cmd = [PYEXE, '-m', 'PyInstaller', '--onefile', '--noconfirm',
+           '--name', 'autotest-backend',
+           '--distpath', str(STAGE / 'dist'), '--workpath', str(STAGE / 'work'),
+           '--specpath', str(STAGE),
+           '--add-binary', f'{STAGE / "keymod.pyd"};.',
+           '--add-data', f'{STAGE / "payload.enc"};.',
+           '--collect-all', 'django', '--collect-all', 'rest_framework',
+           '--collect-all', 'selenium', '--collect-all', 'openpyxl',
+           '--collect-all', 'whitenoise', '--collect-all', 'pymysql',
+           '--collect-all', 'cryptography',
+           str(STAGE / 'launcher.py')]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0 or not (STAGE / 'dist' / 'autotest-backend.exe').exists():
+        print(r.stdout[-2000:])
+        print(r.stderr[-2000:])
+        raise SystemExit('PyInstaller 打包失败')
+    size = (STAGE / 'dist' / 'autotest-backend.exe').stat().st_size // 1024 // 1024
+    log(f'PyInstaller 打包完成：autotest-backend.exe {size}MB')
+
 
 def step_collect_and_clean():
-    """exe 与生成的 .env 放在 build_stage 根目录，其余中间文件全部清理（不建子目录）。"""
+    """exe 放在 build_stage 根目录，其余中间文件全部清理（.env 由 exe 首次运行时生成）。"""
     final = STAGE / 'autotest-backend.exe'
     shutil.copy2(STAGE / 'dist' / 'autotest-backend.exe', final)
-    (STAGE / '.env').write_text(
-        DEFAULT_ENV.format(secret=secrets.token_hex(24)), encoding='utf-8')
-    keep = {'autotest-backend.exe', '.env'}
     for child in STAGE.iterdir():
-        if child.name in keep:
+        if child.name == 'autotest-backend.exe':
             continue
         if child.is_dir():
             subprocess.run(['cmd', '/c', 'rmdir', '/s', '/q', str(child)], check=False)
         else:
             subprocess.run(['cmd', '/c', 'del', '/f', '/q', str(child)], check=False)
-    left = sorted(p.name for p in STAGE.iterdir())
-    if left != ['.env', 'autotest-backend.exe']:
+    left = [p.name for p in STAGE.iterdir()]
+    if left != ['autotest-backend.exe']:
         raise SystemExit(f'中间文件清理异常，目录内容: {left}')
-    log(f'清理完成，最终产物: {final} + .env')
+    log(f'清理完成，最终产物: {final}')
 
 
 def main():
