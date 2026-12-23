@@ -101,13 +101,14 @@ pnpm run build                   # 输出到 ../backend/static/frontend
 ```bash
 ./autotest-backend migrate
 ./autotest-backend init_data
-./autotest-backend runserver 0.0.0.0:8000      # 进程 1：Web 服务
-./autotest-backend run_worker --concurrency 2  # 进程 2：执行引擎 Worker
+./autotest-backend runserver 0.0.0.0:8000      # Web 服务（runserver 会自动附带启动执行引擎 Worker）
 ```
+
+需要单独部署执行引擎时：`./autotest-backend run_worker --concurrency 2`（设环境变量 `NO_WORKER=1` 可禁止 runserver 附带启动 Worker）。
 
 说明：
 - exe 首次运行时自动在旁边生成标准 `.env`（随机 `SECRET_KEY`、默认连接本机 MySQL 的 `tplatform` 库），换部署环境时直接修改这份 `.env` 即可。`media/`、`logs/` 首次运行自动生成在旁边。
-- Windows 下双击 exe 等价于 `runserver`（自动附加 `--noreload`）。
+- Windows 下双击 exe 等价于 `runserver`：同时启动 Web 服务与执行引擎 Worker，单文件即可完整运行。
 - 迁移文件与各包 `__init__.py` 保持明文（自动生成/空文件，无业务逻辑），其余业务代码全部为机器码，且随载荷整体加密。
 - 每次构建生成独立的随机 AES 密钥并编译进密钥模块（keymod.pyd），载荷需先解密才能还原代码与静态资源。
 

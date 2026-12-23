@@ -228,6 +228,19 @@ def main():
         if '--noreload' not in args:
             args.append('--noreload')
     sys.argv = ['autotest-backend'] + args
+    import django
+    django.setup()
+    if args[0] == 'runserver' and os.environ.get('NO_WORKER', '') != '1':
+        import threading
+        from django.core.management import call_command
+
+        def _worker():
+            try:
+                call_command('run_worker')
+            except Exception:
+                pass
+
+        threading.Thread(target=_worker, daemon=True, name='run_worker').start()
     from django.core.management import execute_from_command_line
     execute_from_command_line(sys.argv)
 
