@@ -1,7 +1,7 @@
 import os
 
 from django.conf import settings
-from django.conf.urls.static import static
+from django.views.static import serve as static_serve
 from django.http import HttpResponse, JsonResponse
 from django.urls import include, path, re_path
 from rest_framework.routers import DefaultRouter
@@ -73,8 +73,10 @@ urlpatterns = [
     path('share/report/<str:token>', share_report_page),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# 媒体文件（用例步骤截图、报告附件）始终伺服——打包部署 DEBUG=False 时同样可用
+urlpatterns += [
+    re_path(r'^media/(?P<path>.*)$', static_serve, {'document_root': settings.MEDIA_ROOT}),
+]
 
 urlpatterns += [
     re_path(r'^.*$', spa_index),

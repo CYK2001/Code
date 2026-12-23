@@ -319,18 +319,19 @@ def step_pyinstaller():
 
 
 def step_collect_and_clean():
-    """exe 放在 build_stage 根目录，其余中间文件全部清理（.env 由 exe 首次运行时生成）。"""
+    """exe 放在 build_stage 根目录；清理构建中间文件，保留运行时数据（.env、media/、logs/）。"""
     final = STAGE / 'autotest-backend.exe'
     shutil.copy2(STAGE / 'dist' / 'autotest-backend.exe', final)
+    keep = {'autotest-backend.exe', '.env', 'media', 'logs'}
     for child in STAGE.iterdir():
-        if child.name == 'autotest-backend.exe':
+        if child.name in keep:
             continue
         if child.is_dir():
             subprocess.run(['cmd', '/c', 'rmdir', '/s', '/q', str(child)], check=False)
         else:
             subprocess.run(['cmd', '/c', 'del', '/f', '/q', str(child)], check=False)
-    left = [p.name for p in STAGE.iterdir()]
-    if left != ['autotest-backend.exe']:
+    left = sorted(p.name for p in STAGE.iterdir())
+    if set(left) - keep:
         raise SystemExit(f'中间文件清理异常，目录内容: {left}')
     log(f'清理完成，最终产物: {final}')
 
