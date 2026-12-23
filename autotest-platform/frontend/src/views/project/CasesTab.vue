@@ -163,6 +163,7 @@
 
     <!-- 导入 -->
     <el-dialog v-model="imp.visible" title="导入用例" width="520px">
+      <p class="muted" style="margin-top:0"><span class="link" @click="downloadTemplate">下载模板</span></p>
       <el-upload ref="uploadRef" drag :limit="1" :auto-upload="false" accept=".json,.xlsx" :on-change="(f) => (imp.file = f.raw)" :on-remove="() => (imp.file = null)">
         <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
         <div class="el-upload__text">将文件拖到此处，或<em>点击选择文件</em></div>
@@ -421,6 +422,9 @@ async function removeSelected() {
   load()
 }
 function openImport() { imp.visible = true; imp.file = null }
+async function downloadTemplate() {
+  await api.download('/cases/template/', null, '用例导入模板.xlsx')
+}
 async function submitImport() {
   if (!imp.file) { ElMessage.warning('请先选择文件'); return }
   imp.loading = true

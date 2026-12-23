@@ -747,6 +747,7 @@ class TestCaseViewSet(ProjectRoleGuardMixin, BaseModelViewSetMixin, viewsets.Mod
         'list': 'project:view', 'retrieve': 'project:view', 'create': 'project:view',
         'update': 'project:view', 'partial_update': 'project:view', 'destroy': 'project:view',
         'debug': 'project:view', 'export': 'project:view', 'import_cases': 'project:view',
+        'template': 'project:view',
     }
 
     def get_queryset(self):
@@ -1106,6 +1107,39 @@ class TestCaseViewSet(ProjectRoleGuardMixin, BaseModelViewSetMixin, viewsets.Mod
                         'page', 'element', 'action', 'operation', 'params', 'assertion', 'description', 'seq')})
         log_operation(request, self.audit_module, '导入用例', project.code, f'成功 {len(prepared)} 条')
         return Response({'success_count': len(prepared), 'failed': []})
+
+    @action(detail=False, methods=['get'], url_path='template')
+    def template(self, request):
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws1 = wb.active
+        ws1.title = '用例'
+        ws1.append(['用例编号', '用例名称', '模块', '优先级', '前置条件', '描述', '标签', '状态'])
+        ws1.append(['DEMO-001', '示例用例，填写后请删除本行', '示例模块', 'P1', '无', '示例描述', '示例标签', 'enabled'])
+        ws2 = wb.create_sheet('步骤')
+        ws2.append(['用例编号', '序号', '操作', '页面', '元素', '动作', '参数', '断言', '步骤描述'])
+        ws2.append(['DEMO-001', 1, 'wait', '', '', '', '{"seconds": 1}', '{}', '等待 1 秒'])
+        ws2.append(['DEMO-001', 2, 'assert', '', '', '', '{}',
+                    '{"type": "url_contains", "value": "example"}', '断言 URL 包含 example'])
+        ws3 = wb.create_sheet('填写说明')
+        ws3.append(['项目', '说明'])
+        ws3.append(['用例工作表', '用例编号、用例名称为必填；优先级取值 P0/P1/P2/P3；状态取值 enabled/disabled；标签多个用逗号分隔'])
+        ws3.append(['步骤工作表', '用例编号须与用例工作表对应；同一用例按序号从小到大执行；页面、元素、动作须已在本项目页面对象中创建（填名称或类名）'])
+        ws3.append(['参数 / 断言', '填写 JSON 文本'])
+        ws3.append(['open_page', '打开页面，须指定页面'])
+        ws3.append(['inject_cookies', '注入Cookie，参数 cookies（格式 名=值;名2=值2），可选 url'])
+        ws3.append(['click / clear / hover', '元素操作，须指定页面与元素'])
+        ws3.append(['input / select', '元素操作，须指定页面与元素，参数 value'])
+        ws3.append(['press_key', '元素操作，须指定页面与元素，参数 key（如 ENTER）'])
+        ws3.append(['wait', '等待，参数 seconds（0-60）'])
+        ws3.append(['refresh / back', '刷新页面 / 后退，无需其他字段'])
+        ws3.append(['execute_action', '调用页面动作，须指定页面与动作'])
+        ws3.append(['assert', '断言，断言列形如 {"type": "url_contains", "value": "xxx"}；type 可选 element_visible、element_exists、text_equals、text_contains、value_equals、url_contains、title_contains'])
+        ws3.append(['限制', '单次导入不超过 500 条；用例编号不能与项目内已有编号重复；支持 .xlsx 与 .json（结构同导出 JSON）'])
+        buf = io.BytesIO()
+        wb.save(buf)
+        return build_download_response(buf.getvalue(), '用例导入模板.xlsx',
+                                       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
 # ==========================================================================
