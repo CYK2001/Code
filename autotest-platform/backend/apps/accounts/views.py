@@ -402,6 +402,8 @@ class UserViewSet(BaseModelViewSetMixin, viewsets.ModelViewSet):
                 validate_password_strength(password, username)
                 role_text = str(row.get('role') or row.get('角色') or 'tester').strip()
                 codes = [c.strip() for c in role_text.replace('，', ',').replace('|', ',').split(',') if c.strip()]
+                if len(codes) > 1:
+                    raise BusinessError('角色只能填写一个')
                 roles = []
                 for c in codes:
                     role = role_cache.get(c) or role_name_map.get(c)

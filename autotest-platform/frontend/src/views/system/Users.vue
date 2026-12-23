@@ -72,7 +72,7 @@
         <el-form-item label="部门"><el-input v-model="form.department" /></el-form-item>
         <el-form-item label="联系方式"><el-input v-model="form.phone" /></el-form-item>
         <el-form-item label="角色" required>
-          <el-select v-model="form.role_codes" multiple style="width:100%">
+          <el-select v-model="form.role_code" style="width:100%">
             <el-option v-for="r in roles" :key="r.code" :label="r.name" :value="r.code" />
           </el-select>
         </el-form-item>
@@ -128,7 +128,7 @@ const pageSize = ref(10)
 const roles = ref([])
 const filters = reactive({ keyword: '', status: '', role: '' })
 const dialog = reactive({ visible: false, id: null, saving: false })
-const form = reactive({ username: '', password: '', name: '', email: '', department: '', phone: '', role_codes: ['tester'] })
+const form = reactive({ username: '', password: '', name: '', email: '', department: '', phone: '', role_code: 'tester' })
 const imp = reactive({ visible: false, file: null, mode: 'skip', loading: false, result: null })
 const uploadRef = ref(null)
 
@@ -147,13 +147,13 @@ function resetFilters() { Object.assign(filters, { keyword: '', status: '', role
 
 function openCreate() {
   dialog.id = null
-  Object.assign(form, { username: '', password: '', name: '', email: '', department: '', phone: '', role_codes: ['tester'] })
+  Object.assign(form, { username: '', password: '', name: '', email: '', department: '', phone: '', role_code: 'tester' })
   dialog.visible = true
 }
 function openEdit(row) {
   dialog.id = row.id
   Object.assign(form, { username: row.username, password: '', name: row.name, email: row.email,
-    department: row.department, phone: row.phone, role_codes: [...row.role_codes] })
+    department: row.department, phone: row.phone, role_code: row.role_codes[0] || 'tester' })
   dialog.visible = true
 }
 async function saveUser() {
@@ -163,10 +163,10 @@ async function saveUser() {
   dialog.saving = true
   try {
     if (dialog.id) {
-      await api.put(`/users/${dialog.id}/`, { name: form.name, email: form.email, department: form.department, phone: form.phone, role_codes: form.role_codes })
+      await api.put(`/users/${dialog.id}/`, { name: form.name, email: form.email, department: form.department, phone: form.phone, role_codes: [form.role_code] })
       ElMessage.success('修改成功')
     } else {
-      await api.post('/users/', form)
+      await api.post('/users/', { username: form.username, password: form.password, name: form.name, email: form.email, department: form.department, phone: form.phone, role_codes: [form.role_code] })
       ElMessage.success('新增成功')
     }
     dialog.visible = false
