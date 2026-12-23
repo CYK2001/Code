@@ -7,6 +7,7 @@ import concurrent.futures
 import hashlib
 import io
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -242,21 +243,63 @@ def step_pyinstaller():
     log(f'PyInstaller 打包完成：autotest-backend.exe {size}MB')
 
 
+DEFAULT_ENV = '''\
+# ---- 平台后端运行配置（构建时自动生成，部署时按需修改） ----
+DEBUG=False
+SECRET_KEY={secret}
+ALLOWED_HOSTS=*
+
+# MySQL 8.0
+DB_NAME=tplatform
+DB_USER=tplatform
+DB_PASSWORD=Tplatform@123
+DB_HOST=127.0.0.1
+DB_PORT=3306
+
+# 会话与安全
+SESSION_IDLE_MINUTES=30
+LOGIN_FAIL_LIMIT=5
+LOGIN_LOCK_MINUTES=15
+CAPTCHA_ENABLED=True
+PASSWORD_MIN_LENGTH=8
+
+# 执行引擎
+WORKER_ID=
+WORKER_POLL_SECONDS=2
+TASK_HEARTBEAT_TIMEOUT_SECONDS=300
+SCREENSHOT_DIR=
+
+# 邮件（留空则使用控制台输出）
+EMAIL_HOST=
+EMAIL_PORT=465
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
+EMAIL_USE_SSL=True
+DEFAULT_FROM_EMAIL=autotest@localhost
+
+# 前端访问后端的地址（用于分享链接拼接）
+PUBLIC_BASE_URL=http://127.0.0.1:8000
+'''
+
+
 def step_collect_and_clean():
-    """exe 放在 build_stage 根目录，其余中间文件全部清理（不建子目录）。"""
+    """exe 与生成的 .env 放在 build_stage 根目录，其余中间文件全部清理（不建子目录）。"""
     final = STAGE / 'autotest-backend.exe'
     shutil.copy2(STAGE / 'dist' / 'autotest-backend.exe', final)
+    (STAGE / '.env').write_text(
+        DEFAULT_ENV.format(secret=secrets.token_hex(24)), encoding='utf-8')
+    keep = {'autotest-backend.exe', '.env'}
     for child in STAGE.iterdir():
-        if child.name == 'autotest-backend.exe':
+        if child.name in keep:
             continue
         if child.is_dir():
             subprocess.run(['cmd', '/c', 'rmdir', '/s', '/q', str(child)], check=False)
         else:
             subprocess.run(['cmd', '/c', 'del', '/f', '/q', str(child)], check=False)
-    left = [p.name for p in STAGE.iterdir()]
-    if left != ['autotest-backend.exe']:
-        raise SystemExit(f'中间文件清理失败，残留: {left}')
-    log(f'清理完成，最终产物: {final}')
+    left = sorted(p.name for p in STAGE.iterdir())
+    if left != ['.env', 'autotest-backend.exe']:
+        raise SystemExit(f'中间文件清理异常，目录内容: {left}')
+    log(f'清理完成，最终产物: {final} + .env')
 
 
 def main():

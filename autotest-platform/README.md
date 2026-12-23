@@ -106,7 +106,7 @@ pnpm run build                   # 输出到 ../backend/static/frontend
 ```
 
 说明：
-- `media/`、`logs/` 自动生成在可执行文件旁边；`.env` 从可执行文件同目录读取。
+- 构建时自动在可执行文件旁生成标准 `.env`（随机 `SECRET_KEY`、默认连接本机 MySQL 的 `tplatform` 库），换部署环境时直接修改这份 `.env` 即可。`media/`、`logs/` 首次运行自动生成在旁边。
 - Windows 下双击 exe 等价于 `runserver`（自动附加 `--noreload`）。
 - 迁移文件与各包 `__init__.py` 保持明文（自动生成/空文件，无业务逻辑），其余业务代码全部为机器码，且随载荷整体加密。
 - 每次构建生成独立的随机 AES 密钥并编译进密钥模块（keymod.pyd），载荷需先解密才能还原代码与静态资源。
