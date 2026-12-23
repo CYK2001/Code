@@ -19,7 +19,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT / 'backend'
 STAGE = ROOT / 'build_stage'
-OUT = ROOT / 'build_dist'
 FROZEN = STAGE / 'frozen_src'
 PYEXE = sys.executable
 
@@ -244,15 +243,20 @@ def step_pyinstaller():
 
 
 def step_collect_and_clean():
-    """exe 收到 build_dist/，其余打包中间文件全部清理。"""
-    exe = STAGE / 'dist' / 'autotest-backend.exe'
-    OUT.mkdir(exist_ok=True)
-    shutil.copy2(exe, OUT / 'autotest-backend.exe')
-    subprocess.run(['cmd', '/c', 'rmdir', '/s', '/q', str(STAGE)], check=False)
-    shutil.rmtree(STAGE, ignore_errors=True)
-    if STAGE.exists():
-        raise SystemExit(f'中间目录清理失败，请手动删除: {STAGE}')
-    log(f'清理完成，最终产物: {OUT / "autotest-backend.exe"}')
+    """exe 放在 build_stage 根目录，其余中间文件全部清理（不建子目录）。"""
+    final = STAGE / 'autotest-backend.exe'
+    shutil.copy2(STAGE / 'dist' / 'autotest-backend.exe', final)
+    for child in STAGE.iterdir():
+        if child.name == 'autotest-backend.exe':
+            continue
+        if child.is_dir():
+            subprocess.run(['cmd', '/c', 'rmdir', '/s', '/q', str(child)], check=False)
+        else:
+            subprocess.run(['cmd', '/c', 'del', '/f', '/q', str(child)], check=False)
+    left = [p.name for p in STAGE.iterdir()]
+    if left != ['autotest-backend.exe']:
+        raise SystemExit(f'中间文件清理失败，残留: {left}')
+    log(f'清理完成，最终产物: {final}')
 
 
 def main():

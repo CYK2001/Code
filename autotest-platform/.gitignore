@@ -9,4 +9,3 @@ logs/
 package-lock.json
 .DS_Store
 build_stage/
-build_dist/
