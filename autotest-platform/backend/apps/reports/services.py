@@ -685,19 +685,29 @@ def _post_json(url, payload):
         return resp.status
 
 
-def send_notifications(task, report):
+def _resolve_notify_cfg(task):
+    """计划通知配置：任务快照优先，无快照时回落计划表。"""
     snapshot = task.snapshot or {}
     cfg = (snapshot.get('meta') or {}).get('notify_config') or {}
     if not cfg and task.plan_id:
         from apps.projects.models import TestPlan
         plan = TestPlan.objects.filter(id=task.plan_id).first()
         cfg = (plan.notify_config if plan else None) or {}
-    # 项目级接收邮箱：任务（非调试）结束时无论有无计划配置都通知
+    return cfg
+
+
+def _task_email_recipients(task, cfg):
+    """合并计划通知配置与项目级收件邮箱（去重）。返回 (recipients, email_enabled, project_emails)。"""
+    email_cfg = cfg.get('email')
+    recipients = _norm_recipients(email_cfg if not isinstance(email_cfg, dict) else email_cfg.get('to') or email_cfg.get('recipients'))
     project_emails = _norm_recipients(getattr(task.project, 'notify_emails', ''))
-    if not cfg and not project_emails:
-        return
-    if not cfg and task.trigger_type == 'debug':
-        return  # 调试任务不按项目收件人发信，避免刷屏
+    recipients += [x for x in project_emails if x not in recipients]
+    email_enabled = True if not isinstance(email_cfg, dict) else bool(email_cfg.get('enabled', True))
+    return recipients, email_enabled, project_emails
+
+
+def _task_email_content(task, report):
+    """构建通知邮件的纯文本/HTML 正文及自包含 HTML 报告附件（超 45MB 自动放弃附件）。"""
     counts = {}
     if report:
         counts = (report.summary or {}).get('counts', {})
@@ -768,23 +778,46 @@ def send_notifications(task, report):
         html_lines.append(f'<p style="color:#c0392b;margin:6px 0">异常信息：{e(task.error_msg[:300])}</p>')
     html_lines.append('<p style="color:#999;font-size:12px;margin-top:14px">本邮件由自动化测试平台自动发送，请勿直接回复。</p></div>')
     html_body = ''.join(html_lines)
+    return subject, body, html_body, report_html_bytes
 
+
+def send_task_email(task, report, content=None):
+    """发送任务通知邮件。任务结束时由 send_notifications 自动调用；
+    任务操作「重发邮件」复用同一入口（收件人按当前计划/项目配置重新计算）。
+    content 为 send_notifications 预构建的 (subject, body, html_body, report_html_bytes)，避免重复渲染报告。
+    返回 (ok, detail, recipients)。"""
+    cfg = _resolve_notify_cfg(task)
+    recipients, email_enabled, _ = _task_email_recipients(task, cfg)
+    if not recipients:
+        return False, '未配置收件邮箱：请在测试计划通知配置或项目设置中填写收件邮箱', []
+    if not email_enabled:
+        return False, '计划通知配置已禁用邮件通知', []
+    subject, body, html_body, report_html_bytes = content or _task_email_content(task, report)
+    # HTML 报告随邮件附上：收件人无需访问平台（不同网络/局域网也能看），离线可打开
+    attachments = []
+    if report_html_bytes:
+        attachments.append((f'测试报告_{report.report_no}.html', report_html_bytes, 'text/html'))
+    ok, detail = send_email_message(subject, body, recipients, html_body=html_body, attachments=attachments)
+    if not ok:
+        logger.warning('邮件通知发送失败 task=%s: %s', task.id, detail)
+    return ok, detail, recipients
+
+
+def send_notifications(task, report):
+    cfg = _resolve_notify_cfg(task)
+    # 项目级接收邮箱：任务（非调试）结束时无论有无计划配置都通知
+    project_emails = _norm_recipients(getattr(task.project, 'notify_emails', ''))
+    if not cfg and not project_emails:
+        return
+    if not cfg and task.trigger_type == 'debug':
+        return  # 调试任务不按项目收件人发信，避免刷屏
+    subject, body, html_body, report_html_bytes = _task_email_content(task, report)
     results = {'email': 'skipped', 'webhook': 'skipped'}
-
-    email_cfg = cfg.get('email')
-    recipients = _norm_recipients(email_cfg if not isinstance(email_cfg, dict) else email_cfg.get('to') or email_cfg.get('recipients'))
-    recipients += [x for x in project_emails if x not in recipients]
-    email_enabled = True if not isinstance(email_cfg, dict) else bool(email_cfg.get('enabled', True))
+    recipients, email_enabled, _ = _task_email_recipients(task, cfg)
     if recipients and email_enabled:
-        # HTML 报告随邮件附上：收件人无需访问平台（不同网络/局域网也能看），离线可打开
-        attachments = []
-        if report_html_bytes:
-            attachments.append((f'测试报告_{report.report_no}.html', report_html_bytes, 'text/html'))
-        ok, detail = send_email_message(subject, body, recipients, html_body=html_body, attachments=attachments)
+        ok, detail, _ = send_task_email(task, report, content=(subject, body, html_body, report_html_bytes))
         results['email'] = detail if ok else f'failed: {detail}'
         results['email_recipients'] = '、'.join(recipients)
-        if not ok:
-            logger.warning('邮件通知发送失败 task=%s: %s', task.id, detail)
 
     webhook_cfg = cfg.get('webhook')
     url = webhook_cfg.get('url') if isinstance(webhook_cfg, dict) else webhook_cfg

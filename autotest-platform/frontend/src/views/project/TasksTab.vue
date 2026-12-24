@@ -33,10 +33,11 @@
         </template>
       </el-table-column>
       <el-table-column label="创建时间" width="134"><template #default="{ row }">{{ fmt(row.created_at) }}</template></el-table-column>
-      <el-table-column label="操作" width="150" fixed="right">
+      <el-table-column label="操作" width="176" fixed="right">
         <template #default="{ row }">
           <span class="link" @click="openDetail(row.id)">详情</span>
           <span class="link" style="margin-left:8px" v-if="row.report_id" @click="$router.push(`/reports/${row.report_id}`)">报告</span>
+          <span class="link" style="margin-left:8px" v-if="!isActive(row.status) && row.report_id && canWrite" @click="resendEmail(row)">重发邮件</span>
           <span class="link danger" style="margin-left:8px" v-if="isActive(row.status) && canWrite" @click="cancelTask(row)">取消</span>
         </template>
       </el-table-column>
@@ -54,6 +55,7 @@
           <b style="font-size:15px">{{ detail.name }}</b>
           <span class="spacer"></span>
           <el-button v-if="detail.report_id" type="primary" size="small" @click="$router.push(`/reports/${detail.report_id}`)">查看报告</el-button>
+          <el-button v-if="!isActive(detail.status) && detail.report_id && canWrite" size="small" @click="resendEmail(detail)">重发邮件</el-button>
           <el-button v-if="isActive(detail.status) && canWrite" type="danger" size="small" @click="cancelTask(detail)">取消任务</el-button>
         </div>
         <el-alert v-if="detail.error_msg" type="error" :closable="false" :title="'任务执行异常'" :description="detail.error_msg" style="margin-bottom:10px" />
@@ -182,6 +184,15 @@ async function cancelTask(row) {
   try {
     await api.post(`/tasks/${row.id}/cancel/`, {})
     ElMessage.success('任务已取消')
+    load()
+    if (detail.value && detail.value.id === row.id) detail.value = await api.get(`/tasks/${row.id}/`)
+  } catch (e) { /* ignore */ }
+}
+async function resendEmail(row) {
+  try { await ElMessageBox.confirm(`确定重发任务 #${row.id}「${row.name}」的通知邮件吗？收件人按当前计划/项目配置重新计算，HTML 报告随邮件附上。`, '重发邮件', { type: 'info' }) } catch (e) { return }
+  try {
+    await api.post(`/tasks/${row.id}/resend-email/`, {})
+    ElMessage.success('通知邮件已发送')
     load()
     if (detail.value && detail.value.id === row.id) detail.value = await api.get(`/tasks/${row.id}/`)
   } catch (e) { /* ignore */ }
